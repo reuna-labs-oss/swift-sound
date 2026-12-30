@@ -16,7 +16,7 @@ the same Swift type environment.
 | SAW 1.6, Crucible, Cryptol, Bitwuzla (proofs), Yices (which paths are possible) and Z3 (that a precondition can be met) | `sound replay`: up to 400 KLEE-derived inputs per function run in the real arm64 objects, judged by the contract. Testing, not proof. |
 | LLVM's code generation | the same replay |
 | The generated harness and `Types.cry` give a field the same meaning in Swift and in Cryptol | mutants, and the nested types in `examples/constructs` |
-| `soundlib`: slicing, merging, and the rewrites below | `corres`, `selftest`, mutants. It has had no independent review. |
+| `soundlib`: slicing, merging, and the rewrites below | `corres`, `selftest`, mutants and the differential tests below. It has had no independent review. |
 | The caller meets the precondition | `discharged_by` names a contract or lemma, or says `caller:`. The tool checks that the name exists, not the argument. |
 | A model in `models` allows everything the real C or hardware function can do | not checked. Only its type and calling convention are. |
 | The other functions of a unit with `partial` do not break an invariant that a contract relies on | not checked; the run says how many there are |
@@ -48,6 +48,20 @@ the order of some internal lists, and that order steers code generation. The com
 until the contract says `uncompared` with a reason; from then on it reports "not checked". The
 Salsa20 block in `benchmarks/` is the only case so far. Its proof holds for the IR, and `replay`
 tests its machine code.
+
+**Differential tests of the rewrites.** `python3 -m tools.check_rewrites` compiles the original
+LLVM and two rewritten copies with the host Clang from the Swift toolchain at `-O0`.
+A separate Python model uses unbounded integer arithmetic. For defined results all three
+executions must agree with the model. For inputs where the model predicts poison, only
+the rewritten copies run. One supplies zero for the arbitrary value and the other supplies
+all ones. Each must return its supplied value. These are two samples of the arbitrary value.
+
+The suite checks flagged addition, subtraction and multiplication, shifts and saturating
+addition and subtraction. It enumerates all operand pairs for 1, 4 and 8 bits and uses boundary
+values and seeded inputs for 16, 32 and 64 bits. It also exercises offset folding, broadcasts,
+valid boolean loads and an unused poison argument. Three deliberately incorrect rewrites must
+produce numerical mismatches. This tests the selected rewrites on the host. It neither proves
+their equivalence in general nor checks the solver, all LLVM semantics or other target layouts.
 
 **Rewrites in SAW's copy of the IR:**
 

@@ -31,6 +31,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup # zizmor: ignore[self-repository] the checkout above is this commit
       - run: ./sound selftest --json results/selftest.json
+      - run: python3 -m tools.check_rewrites --json results/rewrites.json
+        if: ${{ !cancelled() }}
       - run: ./sound all examples --arch arm64,armv7em --json results/examples.json
         if: ${{ !cancelled() }}
       - run: python3 tools/check-examples.py results/examples.json
@@ -56,6 +58,8 @@ jobs:
           python-version: "3.13"
       - run: tools/fetch-swift.sh && tools/fetch-saw.sh
       - run: ./sound selftest --json results/selftest.json
+      - run: python3 -m tools.check_rewrites --json results/rewrites.json
+        if: ${{ !cancelled() }}
       - run: ./sound all examples --arch x86_64,arm64,armv7em --json results/examples.json
         if: ${{ !cancelled() }}
       - run: python3 tools/check-examples.py results/examples.json
