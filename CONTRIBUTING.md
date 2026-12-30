@@ -33,6 +33,7 @@ Before a pull request:
 
 ```sh
 ./sound selftest
+python3 -m tools.check_rewrites --json results/rewrites.json
 ./sound all examples --arch arm64,armv7em         # macOS
 ./sound all examples --arch x86_64,arm64,armv7em  # Linux
 ./sound all benchmarks          # when soundlib changed
@@ -44,6 +45,17 @@ The Linux and macOS pull request jobs publish JSON reports. Both jobs also run
 `--json results/examples.json` and the architectures above. This requires selected proofs,
 delivery checks, a mutation and arm64 machine-code checks to pass even when other checks skip.
 Review the full report for exclusions outside this set.
+
+## Testing LLVM rewrites
+
+Run `python3 -m tools.check_rewrites` from the repository root. This compiles and runs
+only the bundled fixtures and generated arithmetic cases with the pinned toolchain's
+Clang on the host. Both pull request jobs include `rewrites.json` in their artifacts.
+
+Keep `tools/llvm_oracle.py` independent of `soundlib`. Use the [LLVM language reference](https://releases.llvm.org/21.1.0/docs/LangRef.html)
+to express the expected result. Add a case that exercises the rewrite, a check that it fired,
+and a deliberate error that the comparison can detect. A compiler failure, crash or missing
+test case fails the run. See [the trust boundary](docs/TCB.md) for the limits of this test.
 
 ## Porting a benchmark
 
