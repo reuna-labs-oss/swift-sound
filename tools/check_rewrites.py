@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,22 @@ def module():
     return "\n".join(lines) + "\n"
 
 
+def isolated_operations(strict, expected):
+    """Observe the chosen bits in synthetic scalar fixtures, even when the original
+    return would be poison. Production verification always retains the exit checks."""
+    changed, widths = arbitrary_poison(strict)
+    changed, count = re.subn(
+        r"^  (%sound\.exit\.\d+)\.ok = select i1 %sound\.live\.\d+, i8 0, i8 1\n"
+        r"  \1 = udiv i8 1, \1\.ok\n(?=  ret i\d+ )",
+        "",
+        changed,
+        flags=re.M,
+    )
+    if count != expected or "%sound.exit." in changed:
+        raise ValueError(f"expected {expected} isolated scalar returns, found {count}")
+    return changed, widths
+
+
 def rewrite(source):
     strict = legalize(source)
     # Two identical native results prove nothing if the rewrite no longer fires.
@@ -52,7 +69,7 @@ def rewrite(source):
             raise ValueError(f"missing rewrite for {needle}")
     if any("@llvm." in line and ".sat." in line for line in strict.splitlines()):
         raise ValueError("saturating intrinsic was not rewritten")
-    changed, widths = arbitrary_poison(strict)
+    changed, widths = isolated_operations(strict, 17 * len(WIDTHS))
     if set(map(int, widths)) != set(WIDTHS):
         raise ValueError(f"missing poison rewrites, got widths {widths}")
     for w in WIDTHS:

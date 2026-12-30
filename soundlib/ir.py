@@ -239,8 +239,8 @@ def gate_ir(mod, keep, allow=(), state=False, heap=False):
 # poison when it wraps, and unused in that case. SAW treats creating poison as an error, which
 # refuses correct code; its enable_lax_arithmetic ignores the flags, which accepts code that
 # returns poison. Here a flagged add/sub/mul yields an ARBITRARY value when it overflows, and
-# the contract must hold for all of them. That is sound only while the value stays data: if it
-# can reach a branch, an address, a store or a call, the instruction is left strict.
+# the contract must hold for all of them. Also track whether the chosen bits stand for
+# poison. Even a contract satisfied by every choice cannot justify a poisoned output.
 
 
 DATA_OPS = {
@@ -260,8 +260,6 @@ DATA_OPS = {
     "icmp",
     "insertvalue",
     "extractvalue",
-    "ret",
-    "freeze",
 }
 
 
@@ -274,29 +272,110 @@ def write_only_out(define, lines, store):
     return all(l is store or m.group(1) not in re.findall(REG, l) for l in lines)
 
 
-def stays_data(define, lines, reg):
-    todo, seen = [reg], set()
-    while todo:
-        r = todo.pop()
-        if r in seen:
-            continue
-        seen.add(r)
-        for l in lines:
-            m = re.match(rf"\s*({REG}) = (?:(?:tail|notail) )?(\w+)|\s*(\w+)", l)
-            if not m or r not in re.findall(REG, l.split(" = ", 1)[-1] if m.group(1) else l):
+# Only canonical scalar operands. In particular, duplicating an undef operand or
+# condition could let the value and its definedness check see different choices.
+SCALAR = rf"(?:{REG}|-?\d+|true|false|zeroinitializer)"
+SHIFT = re.compile(rf"\s+({REG}) = (shl|lshr|ashr)((?: nuw| nsw| exact)*) i(\d+) ({SCALAR}), ({SCALAR})(?:, !.*)?$")
+ARITH = re.compile(rf"\s+({REG}) = (add|sub|mul)((?: nuw| nsw)+) i(\d+) ({SCALAR}), ({SCALAR})(?:, !.*)?$")
+SELECT = re.compile(rf"select i1 ({SCALAR}), i\d+ ({SCALAR}), i\d+ ({SCALAR})(?:, !.*)?$")
+EDGE = rf"\[ ({SCALAR}), ({REG}) \]"
+PHI = re.compile(rf"phi i\d+ {EDGE}(?:, {EDGE})*(?:, !.*)?$")
+
+
+def poison_flow(define, lines, candidates):
+    """Find every use, including back edges. One unsafe use keeps the producer strict.
+    A parallel i1 follows each eligible value up to a return or write-only output."""
+    users, rows = {}, {}
+    # LLVM allows a quoted local to alias an unquoted one. Do not guess at
+    # spelling or escape sequences in a function with quoted locals.
+    if any('%"' in l for l in [define, *lines]):
+        return {}, {}, {}
+    for i, line in enumerate(lines):
+        m = re.match(rf"\s*({REG}) = (.*)", line)
+        dst, rhs = (m[1], m[2]) if m else (None, line.strip())
+        op = rhs.partition(" ")[0]
+        refs = set(re.findall(REG, rhs))
+        if op == "store" and write_only_out(define, lines, line):
+            op = "output"
+        rows[i] = dst, rhs, op, refs
+        for r in refs:
+            users.setdefault(r, []).append(i)
+
+    def walk(reg):
+        todo, seen = [reg], set()
+        while todo:
+            r = todo.pop()
+            if r in seen:
                 continue
-            op = m.group(2) or m.group(3)
-            if op == "select":
-                if re.search(rf"select i1 {re.escape(r)},", l):
-                    return False
-            elif op not in DATA_OPS and not (op == "store" and write_only_out(define, lines, l)):
-                return False
-            if m.group(1):
-                todo.append(m.group(1))
-    return True
+            seen.add(r)
+            for i in users.get(r, ()):
+                dst, rhs, op, _ = rows[i]
+                if op in ("ret", "output", "freeze"):
+                    continue
+                if op == "select":
+                    sel = SELECT.fullmatch(rhs)
+                    if not sel or r == sel[1]:
+                        return None
+                elif op == "phi":
+                    if not PHI.fullmatch(rhs):
+                        return None
+                elif op not in DATA_OPS:
+                    return None
+                if not dst:
+                    return None
+                todo.append(dst)
+        return seen
+
+    eligible, tracked = {}, set()
+    for i, match in candidates.items():
+        if flow := walk(match[1]):
+            eligible[i] = match
+            tracked |= flow
+    # Allocate first so a phi can refer to a value defined later, including itself.
+    flags = {dst: f"%sound.live.{i}" for i, (dst, _, _, _) in rows.items() if dst in tracked}
+    return eligible, *output_checks(rows, flags, eligible)
 
 
-SHIFT = re.compile(rf"\s+({REG}) = (shl|lshr|ashr)((?: nuw| nsw| exact)*) i(\d+) (\S+), (\S+?)(?:, !.*)?$")
+def output_checks(rows, flags, eligible):
+    """Map instruction index to shadow IR. Checks go before exits, definitions after data."""
+    before, after = {}, {}
+    for i, (dst, rhs, op, refs) in rows.items():
+        inputs = [flags[r] for r in sorted(refs & flags.keys())]
+        if op in ("ret", "output") and inputs:
+            # SAW checks even an unused division for zero, just as in unused_phi_poison.
+            if len(inputs) != 1:
+                raise Fail("ambiguous operands at poison output check")
+            guard = f"%sound.exit.{i}"
+            before[i] = [
+                f"  {guard}.ok = select i1 {inputs[0]}, i8 0, i8 1",
+                f"  {guard} = udiv i8 1, {guard}.ok",
+            ]
+            continue
+        if dst not in flags:
+            continue
+        name = flags[dst]
+        if op == "select":
+            cond, yes, no = SELECT.fullmatch(rhs).groups()
+            after[i] = [f"  {name} = select i1 {cond}, i1 {flags.get(yes, 'false')}, i1 {flags.get(no, 'false')}"]
+        elif op == "phi":
+            edges = (f"[ {flags.get(v, 'false')}, {block} ]" for v, block in re.findall(EDGE, rhs))
+            after[i] = [f"  {name} = phi i1 " + ", ".join(edges)]
+        else:
+            if i in eligible:
+                inputs.append(poison_name(dst) + ".o")
+            # Arithmetic, casts and aggregate operations propagate poison even
+            # when the resulting bits no longer depend on the poisoned input.
+            after[i] = []
+            acc = "false"
+            for k, flag in enumerate(inputs):
+                result = name if k == len(inputs) - 1 else f"{name}.{k}"
+                after[i].append(f"  {result} = or i1 {flag}, {acc}")
+                acc = result
+    return before, after
+
+
+def poison_name(reg):
+    return "%sound." + reg[1:].replace("$", "_")
 
 
 def shift_poison(n, op, flags, w, a, b):
@@ -315,34 +394,13 @@ def shift_poison(n, op, flags, w, a, b):
     return L + [f"  {n}.o = or i1 {last}, {last}"]
 
 
-def arbitrary_poison(text):
-    out, widths, intr, lines = [], set(), set(), text.splitlines()
-    start = 0
-    for i, l in enumerate(lines):
-        if l.startswith("define "):
-            start = i
-        m = re.match(rf"\s+({REG}) = (add|sub|mul)((?: nuw| nsw)+) i(\d+) (\S+), (\S+?)(?:, !.*)?$", l)
-        end = next((j for j in range(i, len(lines)) if lines[j] == "}"), i)
-        if (
-            (s := SHIFT.match(l))
-            and (s.group(3) or not s.group(6).isdigit())
-            and stays_data(lines[start], lines[start + 1 : end], s.group(1))
-        ):
-            reg, op, flags, w, a, b = s.groups()
-            n = "%sound." + reg[1:].strip('"').replace("$", "_")
-            widths.add(w)
-            out += shift_poison(n, op, flags, w, a, b) + [
-                f"  {n}.p = call i{w} @sound_poison_i{w}()",
-                f"  {reg} = select i1 {n}.o, i{w} {n}.p, i{w} {n}.w",
-            ]
-            continue
-        if not m or not stays_data(lines[start], lines[start + 1 : end], m.group(1)):
-            out.append(l)
-            continue
-        reg, op, flags, w, a, b = m.groups()
-        n = "%sound." + reg[1:].strip('"').replace("$", "_")
-        widths.add(w)
-        out.append(f"  {n}.w = {op} i{w} {a}, {b}")
+def lower_operation(match, intr):
+    reg, op, flags, w, a, b = match.groups()
+    n = poison_name(reg)
+    if op in ("shl", "lshr", "ashr"):
+        out = shift_poison(n, op, flags, w, a, b)
+    else:
+        out = [f"  {n}.w = {op} i{w} {a}, {b}"]
         ov = []
         for f, sgn in (("nuw", "u"), ("nsw", "s")):
             if f in flags:
@@ -354,8 +412,41 @@ def arbitrary_poison(text):
                 ]
                 ov.append(f"{n}.{sgn}o")
         out.append(f"  {n}.o = or i1 {ov[0]}, {ov[-1]}")
-        out.append(f"  {n}.p = call i{w} @sound_poison_i{w}()")
-        out.append(f"  {reg} = select i1 {n}.o, i{w} {n}.p, i{w} {n}.w")
+    return out + [
+        f"  {n}.p = call i{w} @sound_poison_i{w}()",
+        f"  {reg} = select i1 {n}.o, i{w} {n}.p, i{w} {n}.w",
+    ]
+
+
+def arbitrary_poison(text):
+    """Lower eligible speculative operations and check definedness at every observable exit."""
+    out, widths, intr, lines = [], set(), set(), text.splitlines()
+    stream = iter(lines)
+    for line in stream:
+        out.append(line)
+        if not line.startswith("define "):
+            continue
+        body = []
+        for instruction in stream:
+            if instruction == "}":
+                break
+            body.append(instruction)
+        else:
+            raise Fail("unterminated function in poison rewrite")
+        candidates = {}
+        for i, l in enumerate(body):
+            if (m := ARITH.fullmatch(l)) or ((m := SHIFT.fullmatch(l)) and (m[3] or not m[6].isdigit())):
+                candidates[i] = m
+        eligible, before, after = poison_flow(line, body, candidates) if candidates else ({}, {}, {})
+        for i, l in enumerate(body):
+            out += before.get(i, [])
+            if i in eligible:
+                widths.add(eligible[i][4])
+                out += lower_operation(eligible[i], intr)
+            else:
+                out.append(l)
+            out += after.get(i, [])
+        out.append("}")
     out += [f"declare i{w} @sound_poison_i{w}()" for w in sorted(widths)]
     out += [
         f"declare {{ i{w}, i1 }} {fn}(i{w}, i{w})"

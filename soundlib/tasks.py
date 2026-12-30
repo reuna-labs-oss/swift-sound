@@ -502,6 +502,36 @@ def selftest():
             False,
         ),
     }
+
+    # A value-only postcondition can hold for every replacement even when
+    # returning the original value is undefined. The exit guard must catch it.
+    def merge(left, right):
+        return (
+            "br i1 %c, label %yes, label %no\nyes:\n  br label %join\nno:\n  br label %join\njoin:\n"
+            f"  %v = phi i8 [ {left}, %yes ], [ {right}, %no ]\n  %r = and i8 %v, 0\n  ret i8 %r"
+        )
+
+    def loop(incoming):
+        return (
+            "br label %again\nagain:\n  %i = phi i8 [ 0, %entry ], [ %next, %again ]\n"
+            f"  %carry = phi i8 [ 0, %entry ], [ {incoming}, %again ]\n"
+            "  %next = add i8 %i, 1\n  %first = icmp eq i8 %i, 0\n"
+            "  br i1 %first, label %again, label %done\ndone:\n  %r = and i8 %carry, 0\n  ret i8 %r"
+        )
+
+    guarded = {
+        "masked-return": ("%r = and i8 %a, 0\n  ret i8 %r", False),
+        "masked-far-shift": ("%q = shl i8 1, %x\n  %r = xor i8 %q, %q\n  ret i8 %r", False),
+        "masked-chain": ("%q = add nuw i8 %a, 0\n  %r = and i8 %q, 0\n  ret i8 %r", False),
+        "masked-two-sources": ("%q = sub nuw i8 %x, 1\n  %v = or i8 %a, %q\n  %r = and i8 %v, 0\n  ret i8 %r", False),
+        "masked-select": ("%v = select i1 %c, i8 0, i8 %a\n  %r = and i8 %v, 0\n  ret i8 %r", False),
+        "masked-phi": (merge("0", "%a"), False),
+        "discarded-phi": (merge("%a", "0"), True),
+        "carried-loop": (loop("%a"), False),
+        "discarded-loop": ("%safe = select i1 %c, i8 %a, i8 0\n  " + loop("%safe"), True),
+    }
+    cases |= {n: (body, "isZeroResult", want) for n, (body, want) in guarded.items()}
+
     # Two allocations have no fixed order. Only a question with one answer in every order may be asked.
     two = "%p = alloca [4 x i8], align 8\n  %q = alloca [4 x i8], align 8\n  %p1 = getelementptr inbounds i8, ptr %p, i64 4\n  %q1 = getelementptr inbounds i8, ptr %q, i64 4\n  "
     use = "\n  %m = select i1 %o, i8 %a, i8 1\n  %r = select i1 %c, i8 %m, i8 0\n  ret i8 %r"
@@ -550,15 +580,18 @@ def selftest():
         def st(n=n, tail=tail, post=post, want=want):
             d = workdir("selftest", "ir", n)
             (d / "S.cry").write_text(
-                "module S where\nf : [8] -> [8] -> Bit\nf x r = r == (if x < 255 then x + 1 else 0)\ng : [8] -> [8] -> Bit\ng x r = r == x + 1\nh : [8] -> [8] -> Bit\nh x r = r == (x >> (1 : [8]))\np : [8] -> [8] -> Bit\np x r = r == x\n"
+                "module S where\nf : [8] -> [8] -> Bit\nf x r = r == (if x < 255 then x + 1 else 0)\ng : [8] -> [8] -> Bit\ng x r = r == x + 1\nh : [8] -> [8] -> Bit\nh x r = r == (x >> (1 : [8]))\np : [8] -> [8] -> Bit\np x r = r == x\nisZeroResult : [8] -> [8] -> Bit\nisZeroResult x r = r == 0\n"
             )
+            ret = "noundef i8" if n in guarded else "i8"
             (d / "s.ll").write_text(
-                f'target triple = "{cfg.triple}"\ndefine i8 @s(i8 %x) {{\nentry:\n  {head}{tail}\n}}\n' + (pair if n in names else "")
+                f'target triple = "{cfg.triple}"\ndefine {ret} @s(i8 %x) {{\nentry:\n  {head}{tail}\n}}\n' + (pair if n in names else "")
             )
             (d / "sound.toml").write_text(
                 f'[unit]\nlanguage = "ir"\nmodes = ["embedded"]\nheap = {"true" if n in heap else "false"}\nsources = []\nspec = "S.cry"\n[[contract]]\nsymbol = "s"\nparams = ["x:i8"]\nret = "i8"\npost = "{post}"\n'
             )
             ok, _, log = Unit(d).verify(0, Cfg("ir", n, "O"), Built(d, d / "s.ll", [], d / "s.ll", None), d)
+            if n in guarded and not want and ("Unsigned division by zero" not in log or "Counterexample" not in log):
+                raise Fail(f"expected a definedness counterexample for {n}: {log[-500:]}")
             if ok != want or (not ok and "Proof failed" not in log and "evaluate poison value" not in log):
                 raise Fail(f"wanted {'accept' if want else 'refuse'}: {log[-500:]}")
             return "accepted" if ok else "refused"
