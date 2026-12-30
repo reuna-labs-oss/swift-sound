@@ -66,7 +66,7 @@ headers, Git, CMake, Ninja, re2c, a C++20 compiler and Python 3.13. See the `ali
 
 ```sh
 tools/build-alive2.sh
-python3 -m unittest discover -s tests -p test_alive2.py
+python3 -m unittest discover -s tests
 python3 -m tools.check_alive2
 ```
 
@@ -79,7 +79,7 @@ a single check, run the following from the repository root.
 ```
 
 Check the verdict in both directions. The process can exit zero on a failed proof.
-The four `control_*` inputs intentionally produce counterexamples. Keep the reference
+The five `control_*` inputs intentionally produce counterexamples. Keep the reference
 independent of the rewrite implementation when extending the operation matrix.
 
 ## Porting a benchmark

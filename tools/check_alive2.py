@@ -8,6 +8,7 @@ from pathlib import Path
 
 from soundlib.ir import arbitrary_poison, legalize
 
+from .check_rewrites import isolated_operations
 from .llvm_oracle import OPERATIONS
 
 WIDTHS = (1, 4, 8, 16, 32, 64)
@@ -83,13 +84,42 @@ def pair(op, w):
     args += f", {t} noundef %choice"
     source = "\n".join([f"define {t} @src({args}) {{", *reference(op, w), "}", ""])
     original = f"define {t} @tgt({args}) {{\n  %v = {op} {t} %a, %b\n  ret {t} %v\n}}\n"
-    changed, widths = arbitrary_poison(legalize(original))
+    changed, widths = isolated_operations(legalize(original), 1)
     supplier = f"{t} @sound_poison_{t}()"
     if widths != [str(w)] or changed.count("call " + supplier) != 1:
         raise ValueError(f"expected one poison source for {op} {t}")
     # Parameterize the generated call with an arbitrary defined bit pattern.
     target = changed.replace("call " + supplier, f"or {t} %choice, 0").replace("declare " + supplier, "")
     return source + target
+
+
+def contexts(w):
+    """Check production guards in context against the original LLVM, including UB at noundef returns."""
+    t = f"i{w}"
+    prefix = f"  %a = add nuw {t} %x, 1\n"
+    mask = f"  %r = and {t} %a, 0"
+    cond = f"  %ok = icmp ult {t} %x, -1\n"
+    join = cond + "  br i1 %ok, label %yes, label %no\nyes:\n  br label %join\nno:\n  br label %join\njoin:\n"
+    bodies = {
+        "mask": prefix + mask,
+        "select": prefix + cond + f"  %r = select i1 %ok, {t} %a, {t} 0",
+        "phi": prefix + join + f"  %r = phi {t} [ %a, %yes ], [ 0, %no ]",
+        "phi_escape": prefix + join + f"  %v = phi {t} [ 0, %yes ], [ %a, %no ]\n  %r = and {t} %v, 0",
+        "chain": prefix + f"  %b = add nuw {t} %a, 1\n  %r = and {t} %b, 0",
+        "multiple": prefix + f"  %b = sub nuw {t} %x, 1\n  %r = xor {t} %a, %b",
+        "shift": f"  %a = lshr exact {t} %x, %x\n" + mask,
+    }
+    for name, body in bodies.items():
+        count = 2 if name in ("chain", "multiple") else 1
+        args = ", ".join([f"{t} noundef %x", *(f"{t} noundef %choice{i}" for i in range(count))])
+        src = f"define noundef {t} @src({args}) {{\nentry:\n{body}\n  ret {t} %r\n}}\n"
+        tgt, widths = arbitrary_poison(legalize(src.replace("@src(", "@tgt(")))
+        supplier = f"{t} @sound_poison_{t}()"
+        if widths != [str(w)] or tgt.count("call " + supplier) != count or tgt.count("udiv i8 1, %sound.exit.") != 1:
+            raise ValueError(f"missing rewrite or exit check in {name} {t}")
+        for i in range(count):
+            tgt = tgt.replace("call " + supplier, f"or {t} %choice{i}, 0", 1)
+        yield f"context_{name}_{t}", src + tgt.replace("declare " + supplier, "")
 
 
 def controls():
@@ -104,6 +134,14 @@ def controls():
         if tgt.count(old) != 1:
             raise ValueError(f"cannot apply {name} control")
         yield name, src + sep + tgt.replace(old, new), "mismatch"
+
+    # The arithmetic result is masked to zero. Removing the output guard
+    # makes the overflow case defined, which only reverse refinement catches.
+    mask = dict(contexts(8))["context_mask_i8"]
+    broken, count = re.subn(r"udiv i8 1, %sound\.exit\.\d+\.ok", "udiv i8 1, 1", mask)
+    if count != 1:
+        raise ValueError("could not disable the output guard")
+    yield "exit", broken, "unguarded"
 
     # Removing nuw refines the source but cannot be justified in reverse.
     yield (
@@ -131,7 +169,14 @@ def verdict(code, log):
     reverse = "These functions seem to be equivalent!"
     if log.rstrip().endswith(forward + "\n\n" + reverse) and "ERROR:" not in log:
         return "equivalent"
-    if log.count("ERROR:") != 1 or "\nExample:\n" not in log or "\nSource value:" not in log or "\nTarget value:" not in log:
+    if log.count("ERROR:") != 1 or "\nExample:\n" not in log:
+        return "failed"
+    if (
+        forward + "\n\nReverse transformation doesn't verify!\n\nERROR: Source is more defined than target\n" in log
+        and "return = UB triggered!" in log
+    ):
+        return "unguarded"
+    if "\nSource value:" not in log or "\nTarget value:" not in log:
         return "failed"
     if "Transformation doesn't verify!\n\nERROR: Value mismatch\n" in log:
         return "mismatch"
@@ -176,13 +221,18 @@ def main():
         print(f"Checked {len(OPERATIONS)} operation variants at i{w}", flush=True)
     if len(checks) != 126:
         raise SystemExit("incomplete operation matrix")
+    for w in (8, 32, 64):
+        for name, ir in contexts(w):
+            checks[name] = validate(args.alive_tv, args.out, name, ir, "equivalent")
+    if len(checks) != 147:
+        raise SystemExit("incomplete context matrix")
     for name, ir, expected in controls():
         checks["control_" + name] = validate(args.alive_tv, args.out, "control_" + name, ir, expected)
-    ok = len(checks) == 130 and all(c["actual"] == c["expected"] for c in checks.values())
+    ok = len(checks) == 152 and all(c["actual"] == c["expected"] for c in checks.values())
     summary.write_text(json.dumps({"ok": ok, "version": version, "checks": checks}, indent=2) + "\n")
     if not ok:
         raise SystemExit("Alive2 validation failed")
-    print("PASS 126 bidirectional equivalence checks and 4 counterexample controls")
+    print("PASS 126 scalar and 21 contextual equivalence checks and 5 counterexample controls")
 
 
 if __name__ == "__main__":

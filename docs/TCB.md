@@ -77,22 +77,36 @@ concrete value. That could hide a case the proof must consider.
 - For saturation the reference calls the LLVM intrinsic. The test checks the generated
   wrapper's argument order and compares the helper body directly, since Alive2 checks
   individual functions.
-- Three deliberate errors must yield value counterexamples. A fourth control drops
-  `nuw` and must pass forward refinement but fail in reverse. Incomplete proofs fail CI.
+- The isolated tests inspect the replacement bits directly, so their fixture adapter
+  removes the return check. A separate 21 comparisons leave the checks intact. They
+  compare against the original LLVM with `noundef` returns for masks, branch merges,
+  selects, chained operations, two independent sources and exact shifts at 8, 32 and
+  64 bits. Each replacement has its own symbolic input.
+- Three deliberate errors must yield value counterexamples. Dropping `nuw` or disabling
+  the return check must pass forward refinement but fail in reverse. Incomplete proofs
+  fail CI.
 
-This checks Sound's generated scalar rewrites against the reference in `tools/check_alive2.py`.
-The reference, test adapters, Alive2, LLVM and Z3 are trusted for this evidence. It does
-not establish which values may safely become arbitrary in a program, independence across
-multiple uses, the SAW encoding, or equivalence for whole Swift functions. It does not
-change the meaning of a Sound PASS.
+The reference, test adapters, Alive2, LLVM and Z3 are trusted for this evidence. The
+contexts are examples. They do not prove the eligibility analysis for arbitrary code,
+the SAW encoding or equivalence for whole Swift functions.
 
 **Rewrites in SAW's copy of the IR:**
 
-- *Speculated overflow.* LLVM may compute `level + 1` before the check that guards it. When such a
-  value stays data, it becomes arbitrary on overflow and the contract must hold for every value.
-  When it could reach a branch, an address or a call, nothing is relaxed. SAW's own
-  `enable_lax_arithmetic` was rejected: it accepts code that returns poison.
-- *Speculated shifts* by the width or more, which 32-bit targets use for 64-bit shifts, are treated alike.
+- *Speculated arithmetic and shifts.* The first run is strict. If SAW reports poison creation,
+  Sound may retry with arbitrary bits for overflow or an invalid shift. It follows every use
+  within that function. A branch, selector condition, address, call, ordinary store or
+  unsupported use keeps the producer strict. Quoted local names disable this retry for
+  the function. Only plain scalar operands are rewritten.
+- *Defined outputs.* A separate boolean records whether a rewritten result stands for
+  poison. Ordinary data operations propagate it even through `and 0`. A scalar `select`
+  takes the flag of its chosen operand and a scalar `phi` the flag on the incoming
+  edge. A `freeze` stops propagation. Aggregates conservatively combine the flags of
+  all fields, which may reject valid programs. Every tracked return and write through
+  a single-use `noalias` output must prove the flag clear. The inserted `udiv` in
+  `.arb.ll` creates a division-by-zero obligation in SAW if the flag is set. This
+  requirement applies even when the contract ignores the output and even for a return
+  without `noundef`. It applies to the rewritten operations, not every source of poison
+  in LLVM.
 - *Literal poison or undef for an unused parameter* becomes zero only for a matching integer or pointer
   that the callee never mentions. The allowed parameter attributes on both sides are `readnone`,
   `captures(none)` and `swiftself`. Any others block the rewrite. In particular, LLVM's `noundef`
