@@ -11,5 +11,7 @@ updates:
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+    ignore: # its repository also tags internal packages, with higher numbers, and those get proposed
+      - dependency-name: https://github.com/crate-ci/typos
     groups:
       hooks: { patterns: ["*"] }

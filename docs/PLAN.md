@@ -49,7 +49,7 @@
 | M3 representative programs | **done**: nine units ported from SAW, ACSL by Example and Stainless (`benchmarks/`) | larger ones; a composition rule, so that a caller is proved from its callees' contracts |
 | Embedded Swift | **done** (`docs/EMBEDDED.md`): targets, builds, models, existing code, arrays | `String` and classes; a contract directly on a function that takes an array; replay with models and arrays; AVR |
 | Contracts in Swift | **done** (`docs/CONTRACTS.md`) | using a proved contract in place of the callee; loop invariants; the line of a trap |
-| M4 reproducibility and hardening | **started**: linters, code scanning and CI are written (`CONTRIBUTING.md`) | a first run of CI, which is also the second machine; an independent review of `soundlib`; a larger adversarial corpus |
+| M4 reproducibility and hardening | **started**: linters and CI run (`CONTRIBUTING.md`), and the self-tests and examples pass on a second machine; code scanning and the weekly proofs start when the repository is public | a first run of the weekly proofs; an independent review of `soundlib`; a larger adversarial corpus |
 
 ## Next, in order
 
@@ -57,6 +57,5 @@
 2. Contracts on functions that take or return an array, for lengths up to a stated bound.
 3. Standard Swift on Linux.
 4. A SwiftPM entry point, so that a package can be checked without listing its sources.
-5. Before publishing: a run on a second machine.
-6. Report upstream: Swift's crash on `-emit-bc` in optimized Embedded mode; Crucible's `load i1`
+5. Report upstream: Swift's crash on `-emit-bc` in optimized Embedded mode; Crucible's `load i1`
    and poison-constant panics and missing `llvm.sadd.sat`, and the data layouts it cannot parse; Swift's crash on AVR; SAW's refusal of a non-`inbounds` address outside an object, and its taking all functions without a name for one; KLEE's `<N x i1>` bitcast.
