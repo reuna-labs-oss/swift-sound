@@ -1,0 +1,62 @@
+module Containers where
+import Types
+
+ix : [6][32]
+ix = [0 .. 5]
+
+// ---------------------------------------------------------------- stack
+stackValid : Stack -> Bit
+stackValid s = 0 < s.cap /\ s.cap <= 6 /\ s.sz <= s.cap
+
+stackValid2 : Stack -> Stack -> Bit
+stackValid2 s t = stackValid s /\ stackValid t
+
+stackPush_requires : Stack -> [32] -> Bit
+stackPush_requires s _ = stackValid s
+
+// Two stacks are equal when what they hold is; the array above `sz` does not count.
+stackEqual : Stack -> Stack -> Bit
+stackEqual s t = s.sz == t.sz /\ and [ i < s.sz ==> s.data@i == t.data@i | i <- ix ]
+
+stackPush : Stack -> [32] -> Stack
+stackPush s v = if s.sz == s.cap then s else { data = update s.data s.sz v, cap = s.cap, sz = s.sz + 1 }
+
+stackPop : Stack -> Stack
+stackPop s = if s.sz == 0 then s else { data = s.data, cap = s.cap, sz = s.sz - 1 }
+
+stackTop : Stack -> [32]
+stackTop s = if s.sz == 0 then 0 else s.data@(s.sz - 1)
+
+// Stack/StackAxioms: the behaviour of a stack in terms of its operations only.
+stack_operations_keep_it_valid, stack_pop_of_push, stack_top_of_push : Stack -> [32] -> Bit
+stack_operations_keep_it_valid s v = stackValid s ==> stackValid (stackPush s v) /\ stackValid (stackPop s)
+stack_pop_of_push s v = (stackValid s /\ s.sz < s.cap) ==> stackEqual (stackPop (stackPush s v)) s
+stack_top_of_push s v = (stackValid s /\ s.sz < s.cap) ==> stackTop (stackPush s v) == v
+
+stack_push_of_pop_top : Stack -> Bit
+stack_push_of_pop_top s = (stackValid s /\ 0 < s.sz) ==> stackEqual (stackPush (stackPop s) (stackTop s)) s
+
+// ---------------------------------------------------------------- queue
+queueValid : Queue -> Bit
+queueValid q = 0 < q.cap /\ q.cap <= 6 /\ q.sz <= q.cap /\ q.head < q.cap
+
+queuePush_requires : Queue -> [32] -> Bit
+queuePush_requires q _ = queueValid q
+
+// The i-th element from the front, whatever the wrapping.
+item : Queue -> [32] -> [32]
+item q i = q.data@((q.head + i) % q.cap)
+
+same : Queue -> [32] -> Queue -> [32] -> [32] -> Bit
+same q from r from' n = and [ i < n ==> item q (from + i) == item r (from' + i) | i <- ix ]
+
+queuePush_ensures : Queue -> [32] -> Queue -> Bit
+queuePush_ensures q v r = if q.sz == q.cap then r == q
+  else queueValid r /\ r.cap == q.cap /\ r.sz == q.sz + 1 /\ same q 0 r 0 q.sz /\ item r q.sz == v
+
+queuePop_ensures : Queue -> Queue -> Bit
+queuePop_ensures q r = if q.sz == 0 then r == q
+  else queueValid r /\ r.cap == q.cap /\ r.sz == q.sz - 1 /\ same q 1 r 0 r.sz
+
+queueFront : Queue -> [32]
+queueFront q = if q.sz == 0 then 0 else item q 0

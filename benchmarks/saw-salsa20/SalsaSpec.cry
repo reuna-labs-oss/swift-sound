@@ -1,0 +1,20 @@
+module SalsaSpec where
+import Salsa20 as S   // upstream, unchanged; its own test vectors are lemmas in sound.toml
+
+quarterround : [4][32] -> [4][32]
+quarterround = S::quarterround
+
+rowround, columnround, doubleround : [16][32] -> [16][32]
+rowround = S::rowround
+columnround = S::columnround
+doubleround = S::doubleround
+
+hash : [64][8] -> [64][8]
+hash = S::Salsa20
+
+vectors : Bit
+vectors = S::quarterround_passes_tests /\ S::rowround_passes_tests /\ S::columnround_passes_tests
+  /\ S::doubleround_passes_tests /\ S::Salsa20_passes_tests
+
+columnround_is_transpose_of_rowround : [16][32] -> Bit
+columnround_is_transpose_of_rowround = S::columnround_is_transpose_of_rowround

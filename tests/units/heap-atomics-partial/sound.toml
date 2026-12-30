@@ -1,0 +1,7 @@
+# expect: atomics and threads are outside the subset
+[unit]
+sources = ["core.swift"]
+proofs = ["Proofs.swift"]
+heap = true
+partial = true
+modes = ["embedded"]

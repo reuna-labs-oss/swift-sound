@@ -1,0 +1,58 @@
+module Search where
+
+// The ACSL contracts, with each quantifier over a range written as a check of all 8 indices.
+type A = [8][32]
+
+all : [32] -> [32] -> ([32] -> Bit) -> Bit
+all lo hi p = and [ (lo <= i /\ i < hi) ==> p i | i <- ix ]
+
+range1 : A -> [32] -> Bit
+range1 _ n = n <= 8
+
+range2 : A -> [32] -> [32] -> Bit
+range2 _ n _ = n <= 8
+
+range_two : A -> [32] -> A -> Bit
+range_two _ n _ = n <= 8
+
+search_requires : [6][32] -> [32] -> [3][32] -> [32] -> Bit
+search_requires _ n _ p = n <= 6 /\ p <= 3
+
+increasing : A -> [32] -> [32] -> Bit
+increasing a n _ = n <= 8 /\ and [ (i < n /\ j < n /\ i <= j) ==> a@i <=$ a@j | i <- ix, j <- ix ]
+
+ix : [8][32]
+ix = [0 .. 7]
+
+find_ensures : A -> [32] -> [32] -> [32] -> Bit
+find_ensures a n v r = r <= n /\ all 0 r (\i -> a@i != v) /\ (r < n ==> a@r == v)
+
+count_ensures : A -> [32] -> [32] -> [32] -> Bit
+count_ensures a n v r = r == sum [ if i < n /\ x == v then 1 else 0 | x <- a | i <- ix ]
+
+mismatch_ensures : A -> [32] -> A -> [32] -> Bit
+mismatch_ensures a n b r = r <= n /\ all 0 r (\i -> a@i == b@i) /\ (r < n ==> a@r != b@r)
+
+equal_ensures : A -> [32] -> A -> Bit -> Bit
+equal_ensures a n b r = r == all 0 n (\i -> a@i == b@i)
+
+adjacentFind_ensures : A -> [32] -> [32] -> Bit
+adjacentFind_ensures a n r = r <= n /\ all 0 r (\i -> i + 1 < n ==> a@i != a@(i + 1))
+  /\ (r < n ==> r + 1 < n /\ a@r == a@(r + 1))
+
+search_ensures : [6][32] -> [32] -> [3][32] -> [32] -> [32] -> Bit
+search_ensures a n b p r = r <= n /\ all 0 r (\i -> ~(at i)) /\ (if r < n then at r else (p == 0 /\ n == 0) \/ ~(at n))
+  where at i = i + p <= n /\ and [ j < p ==> a@(i + j) == b@j | j <- [0, 1, 2] ]
+
+maxElement_ensures : A -> [32] -> [32] -> Bit
+maxElement_ensures a n r =
+  if n == 0 then r == 0
+  else r < n /\ all 0 n (\i -> a@i <=$ a@r) /\ all 0 r (\i -> a@i <$ a@r)
+
+lowerBound_ensures, upperBound_ensures : A -> [32] -> [32] -> [32] -> Bit
+lowerBound_ensures a n v r = r <= n /\ all 0 r (\i -> a@i <$ v) /\ all r n (\i -> v <=$ a@i)
+upperBound_ensures a n v r = r <= n /\ all 0 r (\i -> a@i <=$ v) /\ all r n (\i -> v <$ a@i)
+
+equalRange_ensures : A -> [32] -> [32] -> ([32], [32]) -> Bit
+equalRange_ensures a n v (first, second) = first <= second /\ second <= n
+  /\ all 0 first (\i -> a@i <$ v) /\ all first second (\i -> a@i == v) /\ all second n (\i -> v <$ a@i)

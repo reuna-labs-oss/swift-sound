@@ -1,0 +1,99 @@
+[unit]
+sources = ["sorting.swift"]
+spec = "Sorting.cry"
+
+[[contract]]
+function = "reverse"
+requires = "range"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "reverse_ensures"
+
+[[contract]]
+function = "rotate"
+requires = "rotate_requires"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "rotate_ensures"
+
+[[contract]]
+function = "removeCopy"
+requires = "removeCopy_requires"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "removeCopy_ensures"
+
+[[contract]]
+function = "isSortedUntil"
+requires = "range"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "isSortedUntil_ensures"
+
+[[contract]]
+function = "insertionSort"
+requires = "range"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "sort_ensures"
+
+[[contract]]
+function = "selectionSort"
+requires = "range"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "sort_ensures"
+
+[[contract]]
+function = "isHeapUntil"
+requires = "range"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "isHeapUntil_ensures"
+
+[[contract]]
+function = "pushHeap"
+requires = "pushHeap_requires"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "pushHeap_ensures"
+
+[[mutant]]
+name = "reverse-leaves-the-middle"
+kills = "reverse"
+find = "let half = n / 2"
+replace = "let half = n / 3"
+
+[[mutant]]
+name = "rotate-wrong-position"
+kills = "rotate"
+find = "    return n - p\n"
+replace = "    return p\n"
+
+[[mutant]]
+name = "copy-overwrites"
+kills = "removeCopy"
+find = "            k += 1\n"
+replace = "            if k < 2 { k += 1 }\n"
+
+[[mutant]]
+name = "equal-elements-unsorted"
+kills = "isSortedUntil"
+find = "a[Int(i - 1)] > a[Int(i)]"
+replace = "a[Int(i - 1)] >= a[Int(i)]"
+
+[[mutant]]
+name = "insertion-one-too-early"
+kills = "insertionSort"
+find = "rotateRange(&a, k, i - k, i + 1 - k)"
+replace = "rotateRange(&a, k, i - k, i - k)"
+
+[[mutant]]
+name = "selection-loses-an-element"
+kills = "selectionSort"
+find = "if i < sel { swap(&a, sel, i) }"
+replace = "if i < sel { a[Int(i)] = a[Int(sel)] }"
+
+[[mutant]]
+name = "heap-parent-wrong"
+kills = "isHeapUntil"
+find = "if child % 2 == 0 { parent += 1 }"
+replace = "if child % 2 == 1 { parent += 1 }"
+
+[[mutant]]
+name = "heap-stops-one-level-early"
+kills = "pushHeap"
+find = "while 0 < c {"
+replace = "while 1 < c {"

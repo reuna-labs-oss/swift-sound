@@ -1,0 +1,27 @@
+[unit]
+sources = ["ratelimit.swift"]
+spec = "RateLimit.cry"
+
+[[contract]]
+function = "take"
+requires = "take_requires"
+discharged_by = ["caller: builds a Bucket with tokens <= limit; take keeps it so"]
+ensures = "take_ensures"
+
+[[mutant]]
+name = "clock-stepping-back-refills"
+kills = "take"
+find = "if now <= last { return }"
+replace = "if now == last { return }"
+
+[[mutant]]
+name = "refill-past-the-limit"
+kills = "take"
+find = "gained >= room ? limit : tokens"
+replace = "gained > room + 1 ? limit : tokens"
+
+[[mutant]]
+name = "refused-request-still-charged"
+kills = "take"
+find = "if cost > b.tokens { return false }"
+replace = "if cost > b.tokens { b.tokens = 0; return false }"

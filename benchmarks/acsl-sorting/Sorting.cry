@@ -1,0 +1,59 @@
+module Sorting where
+
+type A = [4][32]
+
+ix : [4][32]
+ix = [0 .. 3]
+
+all : [32] -> [32] -> ([32] -> Bit) -> Bit
+all lo hi p = and [ (lo <= i /\ i < hi) ==> p i | i <- ix ]
+
+increasing : A -> [32] -> Bit
+increasing a n = and [ (i < n /\ j < n /\ i <= j) ==> a@i <=$ a@j | i <- ix, j <- ix ]
+
+// How often v occurs in the first n elements.
+occurs : A -> [32] -> [32] -> [32]
+occurs a n v = sum [ if i < n /\ x == v then 1 else 0 | x <- a | i <- ix ]
+
+// MultisetReorder: the same elements, as often as before. Nothing from n on has changed.
+reorder : A -> A -> [32] -> Bit
+reorder a b n = all 0 n (\i -> occurs a n (a@i) == occurs b n (a@i)) /\ all n 4 (\i -> a@i == b@i)
+
+heap : A -> [32] -> Bit
+heap a n = all 1 n (\c -> a@c <=$ a@((c - 1) / 2))
+
+range : A -> [32] -> Bit
+range _ n = n <= 4
+
+reverse_ensures : A -> [32] -> A -> Bit
+reverse_ensures a n b = all 0 n (\i -> b@i == a@(n - 1 - i)) /\ all n 4 (\i -> b@i == a@i)
+
+rotate_requires : A -> [32] -> [32] -> Bit
+rotate_requires _ p n = p <= n /\ n <= 4
+
+rotate_ensures : A -> [32] -> [32] -> [32] -> A -> Bit
+rotate_ensures a p n r b = r == n - p /\ all 0 (n - p) (\i -> b@i == a@(p + i))
+  /\ all (n - p) n (\i -> b@i == a@(i - (n - p))) /\ all n 4 (\i -> b@i == a@i)
+
+removeCopy_requires : A -> [32] -> A -> [32] -> Bit
+removeCopy_requires _ n _ _ = n <= 4
+
+// Stronger than upstream's first version: also which elements arrive, and in which order.
+removeCopy_ensures : A -> [32] -> A -> [32] -> [32] -> A -> Bit
+removeCopy_ensures a n b v r b' = r == n - occurs a n v
+  /\ all 0 n (\i -> a@i != v ==> b'@(i - occurs a i v) == a@i) /\ all r 4 (\i -> b'@i == b@i)
+
+isSortedUntil_ensures : A -> [32] -> [32] -> Bit
+isSortedUntil_ensures a n r = r <= n /\ increasing a r /\ (r < n ==> ~(increasing a (r + 1)))
+
+sort_ensures : A -> [32] -> A -> Bit
+sort_ensures a n b = increasing b n /\ reorder a b n
+
+isHeapUntil_ensures : A -> [32] -> [32] -> Bit
+isHeapUntil_ensures a n r = r <= n /\ heap a r /\ (r < n ==> ~(heap a (r + 1)))
+
+pushHeap_requires : A -> [32] -> Bit
+pushHeap_requires a n = 1 <= n /\ n <= 4 /\ heap a (n - 1)
+
+pushHeap_ensures : A -> [32] -> A -> Bit
+pushHeap_ensures a n b = heap b n /\ reorder a b n

@@ -1,0 +1,5 @@
+# expect: precondition of dev(_:): x < 8
+[unit]
+sources = ["core.swift"]
+models = ["Model.swift"]
+modes = ["embedded"]

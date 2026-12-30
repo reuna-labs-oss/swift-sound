@@ -1,0 +1,109 @@
+[unit]
+sources = ["constructs.swift"]
+spec = "Constructs.cry"
+
+[[contract]]
+function = "enumMatch"
+spec = "enumMatch"
+
+[[contract]]
+function = "enumMake"
+spec = "enumMake"
+
+[[contract]]
+function = "optionalChain"
+spec = "optionalChain"
+
+[[contract]]
+function = "signed"
+spec = "signed"
+
+[[contract]]
+function = "checkedDiv"
+spec = "checkedDiv"
+
+[[contract]]
+function = "bits"
+spec = "bits"
+
+[[contract]]
+function = "windowTake"
+spec = "windowTake"
+
+[[contract]]
+function = "loopSum"
+spec = "loopSum"
+
+[[contract]]
+function = "judge"
+spec = "judge"
+
+[[contract]]
+function = "swapIn"
+spec = "swapIn"
+
+[[mutant]]
+name = "payload-guard-dropped"
+kills = "enumMatch"
+find = "case .pair(_, false): return 0"
+replace = "case .pair(let v, false): return UInt64(v)"
+
+[[mutant]]
+name = "wrong-case-built"
+kills = "enumMake"
+find = "case 2: return .small(UInt8(truncatingIfNeeded: w))"
+replace = "case 2: return .word(w)"
+
+[[mutant]]
+name = "saturates-the-wrong-way"
+kills = "signed"
+find = "return a < 0 ? Int32.min : Int32.max"
+replace = "return b > 0 ? Int32.min : Int32.max"
+
+[[mutant]]
+name = "window-replay-accepted"
+kills = "windowTake"
+find = "if seen[i] { return false }"
+replace = ""
+
+[[mutant]]
+name = "window-index-out-of-bounds"
+kills = "windowTake"
+find = "if off >= 8 { return false }"
+replace = "if off > 8 { return false }"
+
+[[mutant]]
+name = "loop-reads-past-the-end"
+kills = "loopSum"
+find = "if i == 8 { break }"
+replace = ""
+
+[[mutant]]
+name = "optional-nil-order"
+kills = "optionalChain"
+find = "return b ?? 5"
+replace = "return b ?? 0"
+
+[[mutant]]
+name = "division-by-zero-traps"
+kills = "checkedDiv"
+find = "b == 0 ? 0 : a / b"
+replace = "a / b"
+
+[[mutant]]
+name = "rotate-wrong-amount"
+kills = "bits"
+find = "(32 &- n) & 31"
+replace = "(31 &- n) & 31"
+
+[[mutant]]
+name = "signed-compare-lost"
+kills = "judge"
+find = "r.raw < 0"
+replace = "r.raw > 0"
+
+[[mutant]]
+name = "flag-not-set"
+kills = "swapIn"
+find = "    b.flags[Int(i)] = true\n"
+replace = ""

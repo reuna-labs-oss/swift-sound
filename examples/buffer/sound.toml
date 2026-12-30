@@ -1,0 +1,25 @@
+# Arrays, through the allocator and the reference counting that Embedded Swift ships.
+[unit]
+sources = ["Buffer.swift"]
+models = ["Port.swift"]
+unsafe = true
+heap = true             # assumes one thread, and an allocation that succeeds
+modes = ["embedded"]
+
+[[mutant]]
+name = "tail-kept"
+kills = "receivedSize"
+find = "    bytes.removeLast(bytes.count - size)\n"
+replace = ""
+
+[[mutant]]
+name = "size-trusted"
+kills = "receivedSize"
+find = "size >= 0 && size <= bytes.count"
+replace = "size >= 0"
+
+[[mutant]]
+name = "checksum-of-itself"
+kills = "framed"
+find = "    for byte in payload { sum ^= byte }\n    bytes.append(sum)"
+replace = "    bytes.append(sum)\n    for byte in bytes { sum ^= byte }"

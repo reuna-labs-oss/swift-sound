@@ -1,0 +1,26 @@
+[unit]
+sources = ["core.swift"]
+
+[[mutant]]
+name = "pop-forgets-to-shrink-at-one"
+kills = "Buffer.pop"
+find = "        n -= 1\n"
+replace = "        if n == 1 { return arr[0] }\n        n -= 1\n"
+
+[[mutant]]
+name = "reads-one-too-far"
+kills = "search"
+find = "arr[Int(i)]"
+replace = "arr[Int(i) + 1]"
+
+[[mutant]]
+name = "swap-loses-one"
+kills = "swapCells"
+find = "    b = t\n"
+replace = "    b = a\n"
+
+[[mutant]]
+name = "one-push-too-many"
+kills = "pushTwice"
+find = "while j < 2 {"
+replace = "while j < 3 {"

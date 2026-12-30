@@ -1,0 +1,6 @@
+# expect: proved
+[unit]
+sources = ["core.swift"]
+models = ["Model.swift"]
+unsafe = true
+modes = ["embedded"]

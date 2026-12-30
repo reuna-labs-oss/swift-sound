@@ -1,0 +1,62 @@
+module Constructs where
+import Types
+
+enumMatch : Payload -> [64]
+enumMatch p = case p of
+  Payload_word w -> w
+  Payload_pair v b -> if b then zext v else 0
+  Payload_small s -> zext (min s 100)
+  Payload_empty -> 7
+
+enumMake : [8] -> [64] -> Payload
+enumMake k w =
+  if k == 0 then Payload_word w
+   | k == 1 then Payload_pair (drop w) (w > 9)
+   | k == 2 then Payload_small (drop w)
+  else Payload_empty
+
+optionalChain : Option [32] -> Option [32] -> [32]
+optionalChain a b = case a of
+  Some x -> case b of
+    Some y -> x ^ y
+    None -> x
+  None -> case b of
+    Some y -> y
+    None -> 5
+
+signed : [32] -> [32] -> [32]
+signed a b = drop (if s <$ lo then lo | s >$ hi then hi else s)
+  where
+    s = sext`{33} a + sext b
+    lo = sext 0x80000000
+    hi = zext 0x7fffffff
+
+checkedDiv : [32] -> [32] -> [32]
+checkedDiv a b = if b == 0 then 0 else a / b
+
+bits : [32] -> [32] -> [32]
+bits a n = a <<< (n && 31)
+
+// No precondition on base: seq - base must not trap even when base + 8 would overflow.
+windowTake : Window -> [64] -> (Window, Bit)
+windowTake w seq = (if accept then { base = w.base, seen = update w.seen off True } else w, accept)
+  where
+    off = seq - w.base
+    accept = seq >= w.base /\ off < 8 /\ ~(w.seen @ off)
+
+loopSum : [8][32] -> [32] -> [32]
+loopSum v n = sum [ if i < n then min x 255 else 0 | x <- v | i <- [0 .. 7] ]
+
+judge : Batch -> [8] -> Verdict
+judge b i =
+  if i >= 3 then Verdict_none
+   | ~(b.flags @ i) then Verdict_none
+  else case r.unit of
+    None -> Verdict_bad (-1) Unit_metre
+    Some u -> if u == Unit_foot /\ r.raw <$ 0 then Verdict_bad (if r.pair.1 then 2 else 1) u else Verdict_ok r
+  where r = b.items @ i
+
+swapIn : Batch -> Reading -> [8] -> (Option Reading, Batch)
+swapIn b r i =
+  if i >= 3 then (None, b)
+  else (Some (b.items @ i), { items = update b.items i r, flags = update b.flags i True })

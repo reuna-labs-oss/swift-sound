@@ -1,0 +1,34 @@
+# A driver for a device. The code calls two functions it does not define; Bus.swift says what they can do.
+[unit]
+sources = ["Sensor.swift"]
+models = ["Bus.swift"]
+modes = ["embedded"]    # `throw` calls the runtime in standard mode
+
+[[build]]               # as the firmware is built
+name = "board"
+arch = "armv7em"
+swift_flags = ["-Xcc", "-mfloat-abi=soft", "-D", "BOARD"]
+
+[[mutant]]
+name = "mask-dropped"
+kills = "readSample"
+find = "busRead(dataRegister) & 0x0fff"
+replace = "busRead(dataRegister)"
+
+[[mutant]]
+name = "zero-fault"
+kills = "readSample"
+find = "if code != 0 {"
+replace = "if code != 1 {"
+
+[[mutant]]
+name = "wrong-register"
+kills = "enable"
+find = "controlRegister: UInt8 = 0x08"
+replace = "controlRegister: UInt8 = 0x0c"
+
+[[mutant]]
+name = "too-many-attempts"
+kills = "measure"
+find = "readSample(attempts: 3)"
+replace = "readSample(attempts: 5)"

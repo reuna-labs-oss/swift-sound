@@ -1,0 +1,24 @@
+name: Bug
+description: A correct program that is refused, a crash, or a misleading message
+body:
+  - type: markdown
+    attributes:
+      value: If `sound` proves something false, do not open an issue. Use "Report a vulnerability" on the Security tab.
+  - type: textarea
+    id: unit
+    attributes:
+      label: The smallest unit that shows it
+      description: The Swift, and `sound.toml` if there is one
+    validations: { required: true }
+  - type: input
+    id: command
+    attributes: { label: The command }
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes: { label: What it printed, render: text }
+    validations: { required: true }
+  - type: input
+    id: machine
+    attributes: { label: "macOS version, and the commit of sound" }
+    validations: { required: true }

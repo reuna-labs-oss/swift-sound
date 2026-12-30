@@ -1,0 +1,113 @@
+[unit]
+sources = ["basics.swift"]
+spec = "Basics.cry"
+cryptol_path = ["upstream"]
+
+[[contract]]
+function = "ffsRef"
+spec = "ffs"
+
+[[contract]]
+function = "ffsImp"
+spec = "ffs"
+
+[[contract]]
+function = "ffsMusl"
+spec = "ffs"
+
+[[contract]]
+function = "popCount"
+spec = "popCount"
+
+[[contract]]
+function = "popCountMul"
+spec = "popCount"
+
+[[contract]]
+function = "popCountSparse"
+spec = "popCount"
+
+[[contract]]
+function = "swapXor"
+spec = "swap"
+
+[[contract]]
+function = "maxPtr"
+spec = "maxPtr"
+
+[[contract]]
+function = "mask"
+spec = "mask"
+
+[[contract]]
+function = "add2"
+spec = "add"
+
+[[contract]]
+function = "pointAdd"
+spec = "pointAdd"
+
+[[contract]]
+function = "incrementU128"
+spec = "incrementU128"
+
+[[lemma]]
+name = "pointAddCommutes"
+prop = "pointAddCommutes"
+over = ["Point", "Point"]
+
+# Upstream's ffs_bug: wrong for one input in 4 billion.
+[[mutant]]
+name = "ffs-bug"
+kills = "ffsRef"
+find = "    if word == 0 { return 0 }\n    var i: UInt32 = 0"
+replace = "    if word == 0 { return 0 }\n    if word == 0x101010 { return 4 }\n    var i: UInt32 = 0"
+
+# Upstream's xor-swap-bug.c: two lines exchanged.
+[[mutant]]
+name = "xor-swap-bug"
+kills = "swapXor"
+find = "    x = x ^ y\n    y = x ^ y\n    x = x ^ y\n}\n\n/// Leaves"
+replace = "    x = x ^ y\n    x = x ^ y\n    y = x ^ y\n}\n\n/// Leaves"
+
+[[mutant]]
+name = "table-entry-wrong"
+kills = "ffsMusl"
+find = "31, 22, 28, 18"
+replace = "31, 22, 18, 28"
+
+[[mutant]]
+name = "popcount-mask-wrong"
+kills = "popCountMul"
+find = "return (x &* 0x0101_0101) >> 24"
+replace = "return (x &* 0x0101_0101) >> 25"
+
+[[mutant]]
+name = "popcount-loses-32"
+kills = "popCount"
+find = "return x & 0x0000_003f"
+replace = "return x & 0x0000_001f"
+
+[[mutant]]
+name = "counts-the-length"
+kills = "popCountSparse"
+find = "x &= x - 1"
+replace = "x >>= 1"
+
+[[mutant]]
+name = "unsigned-max"
+kills = "maxPtr"
+find = "if p > q {"
+replace = "if UInt32(bitPattern: p) > UInt32(bitPattern: q) {"
+
+[[mutant]]
+name = "carry-lost"
+kills = "incrementU128"
+find = "if x[1] == 0 {"
+replace = "if x[1] == 1 {"
+
+[[mutant]]
+name = "zero-shortcut-wrong"
+kills = "pointAdd"
+find = "if pointEq(b, zero) { return a }"
+replace = "if b.x == 0 { return a }"

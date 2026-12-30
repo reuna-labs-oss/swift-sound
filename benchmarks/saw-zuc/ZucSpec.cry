@@ -1,0 +1,60 @@
+module ZucSpec where
+import Types
+import ZUC as Z   // upstream
+
+// The specification has 31-bit words; the code keeps them in 32 bits, so the top bit must be 0.
+is31 : [32] -> Bit
+is31 x = x < 0x80000000
+
+t : [32] -> [31]
+t = drop
+
+words : LFSR -> Z::LFSR
+words l = [ t x | x <- l.s ]
+
+wide : Z::LFSR -> LFSR
+wide ws = { s = [ 0b0 # w | w <- ws ] }
+
+ok : LFSR -> Bit
+ok l = and [ is31 x | x <- l.s ]
+
+addM_requires, mulByPow2_requires : [32] -> [32] -> Bit
+addM_requires a b = is31 a /\ is31 b
+mulByPow2_requires x k = is31 x /\ 8 <= k /\ k <= 21
+
+addM, mulByPow2 : [32] -> [32] -> [32]
+addM a b = 0b0 # Z::plus (t a, t b)
+mulByPow2 x k = 0b0 # Z::mulpow (t x, t k)
+
+lfsr_requires : LFSR -> [32] -> Bit
+lfsr_requires l u = ok l /\ is31 u
+
+// Against upstream's step-by-step definition, as its own proof does. That this one equals the
+// definition in the ZUC paper (upstream's ZUC_initModeC) is NOT proved here: no solver finished.
+lfsrWithInitialisationMode : LFSR -> [32] -> LFSR
+lfsrWithInitialisationMode l u = wide (Z::LFSRWithInitializationModeC (t u, words l))
+
+bitReorganization : LFSR -> [4][32]
+bitReorganization l = Z::BitReorganization (words l)
+
+l1, l2, sbox : [32] -> [32]
+l1 = Z::L1
+l2 = Z::L2
+sbox = Z::S
+
+loadKey : [16][8] -> [16][8] -> LFSR
+loadKey k iv = wide (Z::LoadKey (join k, join iv))
+
+// ---------------------------------------------------------------- upstream's properties
+sbox_example : Bit
+sbox_example = Z::example8
+
+loaded_state_is_valid : [16][8] -> [16][8] -> Bit
+loaded_state_is_valid k iv = ok (loadKey k iv)
+
+step_keeps_state_valid : LFSR -> [32] -> Bit
+step_keeps_state_valid l u = ok (lfsrWithInitialisationMode l u)
+
+// Two different vectors must not lead to the same state after one step. This failed in ZUC 1.4.
+no_iv_collision : [16][8] -> [16][8] -> [16][8] -> Bit
+no_iv_collision k iv1 iv2 = Z::ZUC_isResistantToCollisionAttack (join k, join iv1, join iv2)

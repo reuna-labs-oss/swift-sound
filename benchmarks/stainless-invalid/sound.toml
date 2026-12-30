@@ -1,0 +1,111 @@
+[unit]
+sources = ["core.swift"]
+
+# These must be refuted, with a failure that some input reaches. `because` is part of the reason.
+[[refute]]
+function = "fooFailed1"
+because = "breaks the invariant"
+
+[[refute]]
+function = "fooFailed2"
+because = "breaks the invariant"
+
+[[refute]]
+function = "fooFailed3"
+because = "breaks the invariant"
+
+[[refute]]
+function = "barFailed1"
+because = "breaks the invariant"
+
+[[refute]]
+function = "copyClass"
+because = "breaks the invariant"
+
+[[refute]]
+function = "arrayTooShort"
+because = "a trap"
+
+[[refute]]
+function = "arrayFind"
+because = "a trap"
+
+[[refute]]
+function = "arraySet"
+because = "postcondition"
+
+[[refute]]
+function = "arrayStored"
+because = "postcondition"
+
+[[refute]]
+function = "assertsFoo"
+because = "postcondition"
+
+[[refute]]
+function = "assertsBar"
+because = "a trap"
+
+[[refute]]
+function = "assertFalse"
+because = "check"
+
+[[refute]]
+function = "assertAfterChange"
+because = "check"
+
+[[refute]]
+function = "division"
+because = "a trap"
+
+[[refute]]
+function = "remainder"
+because = "a trap"
+
+[[refute]]
+function = "search1"
+because = "a trap"
+
+[[refute]]
+function = "meanOverflow"
+because = "a trap"
+
+[[refute]]
+function = "byteFun"
+because = "precondition of byteTest"
+
+[[refute]]
+function = "byteGun"
+because = "postcondition"
+
+[[refute]]
+function = "invoke"
+because = "precondition of g"
+
+[[refute]]
+function = "invoke2"
+because = "precondition of g"
+
+[[refute]]
+function = "sumGrows"
+because = "check"
+
+[[refute]]
+function = "sumNotNegative"
+because = "postcondition"
+
+[[refute]]
+function = "ensuringFalse"
+because = "postcondition"
+
+[[refute]]
+function = "pair"
+because = "check"
+
+[[refute]]
+function = "shiftMasked"
+because = "check"
+
+[[refute]]
+function = "plusAssoc"
+because = "postcondition"

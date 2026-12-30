@@ -1,0 +1,6 @@
+.sound/
+__pycache__/
+.DS_Store
+toolchain.local.toml
+results/
+.ruff_cache/

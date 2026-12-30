@@ -1,0 +1,24 @@
+{
+  "about": "What a construct compiles to is judged by the IR gate; this list keeps out what cannot pass it, with a better message. unresolved_* nodes are the untyped copy the compiler keeps of a ternary; the typed copy is beside it and is judged too.",
+  "allow": ["accessor_decl", "assign_expr", "binary_expr", "boolean_literal_expr", "brace_stmt", "break_stmt",
+    "call_expr", "case_stmt", "coerce_expr", "constructor_decl", "constructor_ref_call_expr", "continue_stmt", "declref_expr",
+    "discard_assignment_expr", "dot_syntax_call_expr", "enum_case_decl", "enum_decl", "enum_element_decl", "fail_stmt",
+    "fallthrough_stmt", "func_decl", "guard_stmt", "if_stmt", "implicit_member_chain_result_expr", "inject_into_optional_expr",
+    "inout_expr", "integer_literal_expr", "load_expr", "member_ref_expr", "nil_literal_expr", "overloaded_decl_ref_expr", "paren_expr",
+    "pattern_binding_decl", "pattern_expr", "prefix_unary_expr", "return_stmt", "sequence_expr", "struct_decl", "subscript_expr",
+    "switch_stmt", "ternary_expr", "tuple_element_expr", "tuple_expr", "type_expr", "unresolved_decl_ref_expr", "unresolved_dot_expr",
+    "var_decl", "while_stmt", "yield_stmt",
+    "associated_type_decl", "bind_optional_expr", "closure_expr", "default_argument_expr", "defer_stmt", "do_catch_stmt", "do_stmt",
+    "extension_decl", "for_each_stmt", "force_value_expr", "function_conversion_expr", "generic_type_param_decl",
+    "optional_evaluation_expr", "optional_try_expr", "postfix_unary_expr", "force_try_expr", "protocol_decl", "rebind_self_in_constructor_expr", "repeat_while_stmt", "single_value_stmt_expr",
+    "string_literal_expr", "then_stmt", "throw_stmt", "try_expr", "type_alias_decl"],
+  "allow_implicit": ["autoclosure_expr", "destructure_tuple_expr", "opaque_value_expr"],
+  "why": {
+    "class_decl": "classes and ARC","erasure_expr": "existential / dynamic dispatch",
+   "import_decl": "the core imports nothing",
+    "interpolated_string_literal_expr": "strings", "float_literal_expr": "floating point",
+    "array_expr": "heap allocation; use InlineArray", "dictionary_expr": "heap allocation", "unsafe_expr": "unsafe code",
+    "await_expr": "concurrency",
+   "macro_expansion_expr": "macros"
+  }
+}

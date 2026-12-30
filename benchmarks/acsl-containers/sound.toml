@@ -1,0 +1,107 @@
+[unit]
+sources = ["containers.swift"]
+spec = "Containers.cry"
+
+[[contract]]
+function = "stackEqual"
+requires = "stackValid2"
+discharged_by = ["stack_operations_keep_it_valid", "caller: starts from a valid stack"]
+spec = "stackEqual"
+
+[[contract]]
+function = "stackPush"
+requires = "stackPush_requires"
+discharged_by = ["stack_operations_keep_it_valid", "caller: starts from a valid stack"]
+spec = "stackPush"
+
+[[contract]]
+function = "stackPop"
+requires = "stackValid"
+discharged_by = ["stack_operations_keep_it_valid", "caller: starts from a valid stack"]
+spec = "stackPop"
+
+[[contract]]
+function = "stackTop"
+requires = "stackValid"
+discharged_by = ["stack_operations_keep_it_valid", "caller: starts from a valid stack"]
+spec = "stackTop"
+
+[[contract]]
+function = "queuePush"
+requires = "queuePush_requires"
+discharged_by = ["queuePush", "queuePop", "caller: starts from a valid queue"]
+ensures = "queuePush_ensures"
+
+[[contract]]
+function = "queuePop"
+requires = "queueValid"
+discharged_by = ["queuePush", "queuePop", "caller: starts from a valid queue"]
+ensures = "queuePop_ensures"
+
+[[contract]]
+function = "queueFront"
+requires = "queueValid"
+discharged_by = ["queuePush", "queuePop", "caller: starts from a valid queue"]
+spec = "queueFront"
+
+[[lemma]]
+name = "stack_operations_keep_it_valid"
+prop = "stack_operations_keep_it_valid"
+over = ["Stack", "Int32"]
+
+[[lemma]]
+name = "stack_pop_of_push"
+prop = "stack_pop_of_push"
+over = ["Stack", "Int32"]
+
+[[lemma]]
+name = "stack_top_of_push"
+prop = "stack_top_of_push"
+over = ["Stack", "Int32"]
+
+[[lemma]]
+name = "stack_push_of_pop_top"
+prop = "stack_push_of_pop_top"
+over = ["Stack"]
+
+[[mutant]]
+name = "equal-compares-garbage"
+kills = "stackEqual"
+find = "while i < s.sz {"
+replace = "while i < s.cap {"
+
+[[mutant]]
+name = "push-onto-a-full-stack"
+kills = "stackPush"
+find = "if s.sz != s.cap {"
+replace = "if s.sz <= s.cap {"
+
+[[mutant]]
+name = "top-off-by-one"
+kills = "stackTop"
+find = "s.data[Int(s.sz - 1)]"
+replace = "s.data[Int(s.sz) % 6]"
+
+[[mutant]]
+name = "pop-below-empty"
+kills = "stackPop"
+find = "if s.sz != 0 { s.sz -= 1 }"
+replace = "s.sz = s.sz &- 1"
+
+[[mutant]]
+name = "queue-wraps-one-late"
+kills = "queuePush"
+find = "q.sz < q.cap - q.head ?"
+replace = "q.sz <= q.cap - q.head ?"
+
+[[mutant]]
+name = "queue-head-never-wraps"
+kills = "queuePop"
+find = "if q.head == q.cap { q.head = 0 }"
+replace = "if q.head > q.cap { q.head = 0 }"
+
+[[mutant]]
+name = "front-is-the-first-slot"
+kills = "queueFront"
+find = "q.data[Int(q.head)]"
+replace = "q.data[0]"

@@ -1,0 +1,4 @@
+# expect: heap
+[unit]
+sources = ["core.swift"]
+modes = ["embedded"]

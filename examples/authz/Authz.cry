@@ -1,0 +1,21 @@
+module Authz where
+import Types
+
+// Exact: every request has one permitted answer.
+decide : Request -> [64] -> Decision
+decide r now =
+  if r.revoked then Decision_deny 1
+   | now >= r.expires then Decision_deny 2
+  else case r.role of
+    Role_none -> Decision_deny 3
+    Role_reader -> if r.level <= 1 then Decision_allow r.level else Decision_deny 4
+    Role_admin -> if r.level <= 9 then Decision_allow (r.level + 1) else Decision_deny 4
+
+decode : [8] -> Role
+decode raw = if raw == 1 then Role_reader | raw == 2 then Role_admin else Role_none
+
+// What a reader of the policy cares about, derived from the exact contract.
+allow_is_authorized : Request -> [64] -> Bit
+allow_is_authorized r now = case decide r now of
+  Decision_deny _ -> True
+  Decision_allow l -> ~r.revoked /\ now < r.expires /\ r.role != Role_none /\ (r.role == Role_reader ==> l <= 1) /\ l <= 10

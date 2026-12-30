@@ -1,0 +1,15 @@
+# Optional: `sound all Stack.swift` works without it. It adds the mutants.
+[unit]
+sources = ["Stack.swift"]
+
+[[mutant]]
+name = "push-overwrites-the-top"
+kills = "Stack.push"
+find = "        data[Int(size)] = v\n"
+replace = "        data[size == 0 ? 0 : Int(size) - 1] = v\n"
+
+[[mutant]]
+name = "push-loses-an-old-element"
+kills = "Stack.push"
+find = "        size += 1\n"
+replace = "        size += 1\n        if size == 8 { data[3] = 0 }\n"

@@ -1,0 +1,21 @@
+module RateLimit where
+import Types
+
+valid : Bucket -> Bit
+valid b = b.tokens <= b.limit
+
+take_requires : Bucket -> [32] -> [64] -> Bit
+take_requires b _ _ = valid b
+
+// What was available, in arithmetic wide enough not to wrap.
+available : Bucket -> [64] -> [66]
+available b now = min (zext b.limit) (zext b.tokens + (if now > b.last then zext now - zext b.last else 0))
+
+// The result, then the bucket afterwards. `valid b'` is what discharges the precondition of the
+// next call.
+take_ensures : Bucket -> [32] -> [64] -> Bit -> Bucket -> Bit
+take_ensures b cost now ok b' =
+  ok == (zext cost <= available b now)
+  /\ zext b'.tokens == available b now - (if ok then zext cost else 0)
+  /\ b'.limit == b.limit /\ b'.last == max b.last now
+  /\ valid b'

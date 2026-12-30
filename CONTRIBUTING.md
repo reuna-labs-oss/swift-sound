@@ -1,0 +1,42 @@
+# Contributing
+
+## Set up
+
+An Apple silicon Mac with macOS 26 and Python 3.13 or later. Both scripts check a SHA-256 from `toolchain.lock`.
+
+```sh
+tools/fetch-swift.sh            # Swift from swift.org, 1.6 GB
+tools/fetch-saw.sh              # SAW and its solvers
+./sound selftest                # sound's own tests, about half a minute
+uvx pre-commit install          # the linters, before each commit
+```
+
+`uvx pre-commit run --all-files` runs every linter now: ruff, pyright, shellcheck, actionlint, zizmor, typos, REUSE and
+gitleaks. CI runs the same.
+
+## Changing sound
+
+- **A wrong PASS is the worst bug.** When in doubt, refuse. An error in `sound` itself is a FAIL, never a pass.
+- **Every rule needs a test that it refuses what it should**, not only one that it accepts what it should. `tests/reject` is
+  for source and IR, `tests/contracts` for contracts, `tests/units` for models and arrays, and the `encoding` group in
+  `soundlib/tasks.py` for rewrites of the IR.
+- **A new rewrite or assumption goes into `docs/TCB.md`** in the same change.
+- **A new feature has to scale.** Measure how the cost of a proof grows with its bounds, and put the numbers in the pull request.
+  What grows exponentially is refused with a reason (`docs/PLAN.md`, decision 16).
+- **A new version of Swift, SAW or KLEE** is a change of its own, with a full run.
+
+Before a pull request:
+
+```sh
+./sound selftest
+./sound all examples --arch arm64,armv7em
+./sound all benchmarks          # when soundlib changed
+./sound replay examples         # when ir.py, harness.py or objects.py changed; needs Docker
+```
+
+## Porting a benchmark
+
+Name the source and its commit in `benchmarks/README.md`, put its licence text in `benchmarks/licenses/`, and add the
+path to `REUSE.toml`. Code under a licence that cannot be combined with Apache-2.0 does not go in.
+
+Contributions are under Apache-2.0, as in section 5 of the licence.

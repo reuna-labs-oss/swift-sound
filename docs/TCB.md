@@ -1,0 +1,82 @@
+# What a PASS means, and what it trusts
+
+**It means:** in each configuration listed in the results, for every value of the parameter types
+that satisfies the precondition, the function terminates without trapping or undefined behaviour
+and its result satisfies the contract.
+
+A run covers the modes, architectures and levels it was given. It says nothing about the others.
+
+**It trusts:**
+
+| Trusted | What checks it |
+|---|---|
+| The specification says what you meant | mutants; lemmas about the specification |
+| SAW 1.6, Crucible, Cryptol, Bitwuzla (proofs), Yices (which paths are possible) and Z3 (that a precondition can be met) | `sound replay`: up to 400 KLEE-derived inputs per function run in the real arm64 objects, judged by the contract. Testing, not proof. |
+| LLVM's code generation | the same replay |
+| The generated harness and `Types.cry` give a field the same meaning in Swift and in Cryptol | mutants, and the nested types in `examples/constructs` |
+| `soundlib`: slicing, merging, and the rewrites below | `corres`, `selftest`, mutants. It has had no independent review. |
+| The caller meets the precondition | `discharged_by` names a contract or lemma, or says `caller:`. The tool checks that the name exists, not the argument. |
+| A model in `models` allows everything the real C or hardware function can do | not checked. Only its type and calling convention are. |
+| The other functions of a unit with `partial` do not break an invariant that a contract relies on | not checked; the run says how many there are |
+| `memcpy`, when compiled code calls it | not checked: it is the platform's |
+| With `heap = true`: one thread runs the code, `posix_memalign` succeeds and returns memory that is not in use, `free` frees it | atomics and threads in the source are refused; the rest is not checked |
+| Other code does not corrupt the core's memory, or build an enum from raw bytes | not checked |
+
+**Contracts in Swift.** Their conditions are compiled by swiftc and run in the harness. What is ours is
+finding them in the AST, copying their text, and pointing `old(..)` at the first values. A contract
+function that is mentioned anywhere it is not understood is an error, never ignored. That callers in
+the same module meet a precondition is proved; callers in other modules are trusted. `replay`
+covers public functions, and judges them with the same conditions.
+
+**Private members.** The harness is compiled beside a copy of the source in which `private` says
+`internal`, so that it can build any value. In `prove` the core itself is compiled unchanged. In `checked`
+the copy is what is proved. A name that means something else once it is visible would differ there.
+
+**Unused register bits.** Swift packs small values into registers and can leave bits that mean
+nothing. The proof covers those bits as the harness's compiler sets them. If a miscompiled core
+read them, another caller could see another answer.
+
+**The proved IR is the shipped code: arm64 only.** `corres` generates code from the proved slice
+and compares it with swiftc's own object, instruction by instruction, with jump tables and class data. For each
+unit's mutants it is also checked to notice the change. It does not cover a later link step or LTO.
+For x86_64 and riscv64 it reports "not checked".
+
+A function can also fail this comparison although nothing is wrong: LLVM's text form of the IR drops
+the order of some internal lists, and that order steers code generation. The comparison then fails,
+until the contract says `uncompared` with a reason; from then on it reports "not checked". The
+Salsa20 block in `benchmarks/` is the only case so far. Its proof holds for the IR, and `replay`
+tests its machine code.
+
+**Rewrites in SAW's copy of the IR:**
+
+- *Speculated overflow.* LLVM may compute `level + 1` before the check that guards it. When such a
+  value stays data, it becomes arbitrary on overflow and the contract must hold for every value.
+  When it could reach a branch, an address or a call, nothing is relaxed. SAW's own
+  `enable_lax_arithmetic` was rejected: it accepts code that returns poison.
+- *Speculated shifts* by the width or more, which 32-bit targets use for 64-bit shifts, are treated alike.
+- *Poison for an unused parameter* becomes zero, only when the called function never mentions it.
+- *The data layout* of 32-bit Arm and RISC-V, which SAW cannot parse, is replaced by that of wasm32. Integers
+  and pointers have the same size and alignment in both. A layout with anything else in it is refused, and so
+  is a struct that holds a vector, which is aligned differently.
+- *`load i1`* becomes a byte load, with a proof that the byte is 0 or 1.
+- *Broadcasts* fill the lanes nobody reads with zero, only when every use reads lane 0.
+- *Addresses outside an object*, such as one element before an array, are folded into the step that
+  brings them back inside. LLVM defines them when they are not `inbounds`; SAW refuses them.
+- *Saturating add and subtract* are spelled out.
+- *Functions without a name*, which LLVM makes when it merges equal ones, get one. SAW takes all of them for
+  the same function, and would prove the wrong one. A file that still has one is refused.
+- *Poison on a path that does not use the value* becomes zero, with a flag beside it. Every use of the value
+  must prove that the flag is not set.
+
+With `heap = true` also:
+
+- *Atomic operations* are plain ones. That is the assumption of one thread.
+- *The order of pointers.* Swift compares addresses to see whether a move overlaps. For two allocations LLVM
+  leaves the order open, and SAW's lax ordering always gives the same answer. So only a question whose answer does not
+  depend on the order may be asked: whether an address is inside a range. Each comparison proves that it is one.
+- *The release of an object* goes through its class to a function. In the copy the class holds a number for
+  it, and each number calls its function by name. Any other is refused.
+- *The shared empty array and the class of constant arrays* are constants, so that a write to them is refused.
+
+SAW ignores some newer LLVM facts, such as `range` on results. If the compiler stated one wrongly,
+this would not notice.

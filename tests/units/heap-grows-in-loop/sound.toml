@@ -1,0 +1,5 @@
+# expect: an allocation inside a loop
+[unit]
+sources = ["core.swift"]
+heap = true
+modes = ["embedded"]

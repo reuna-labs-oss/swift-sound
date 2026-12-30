@@ -1,0 +1,41 @@
+[unit]
+sources = ["authz.swift"]
+spec = "Authz.cry"
+
+[[contract]]
+function = "decide"
+spec = "decide"
+
+[[contract]]
+function = "decode"
+spec = "decode"
+
+[[lemma]]
+name = "allow_is_authorized"
+prop = "allow_is_authorized"
+over = ["Request", "UInt64"]   # for every value of these Swift types
+
+[[mutant]]
+name = "expiry-off-by-one"
+kills = "decide"
+find = "now < r.expires"
+replace = "now <= r.expires"
+
+[[mutant]]
+name = "revocation-ignored"
+kills = "decide"
+find = "if r.revoked { return .deny(reason: 1) }"
+replace = ""
+
+# A trap is a denial of service in a decision core, and must fail the proof as well.
+[[mutant]]
+name = "overflow-trap-reachable"
+kills = "decide"
+find = "r.level <= 9 ? .allow(level: r.level + 1) : .deny(reason: 4)"
+replace = ".allow(level: r.level + 1)"
+
+[[mutant]]
+name = "unknown-role-becomes-admin"
+kills = "decode"
+find = "default: return .none"
+replace = "default: return .admin"

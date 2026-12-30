@@ -1,0 +1,5 @@
+# expect: postcondition of f(_:): r <= 100
+[unit]
+sources = ["core.swift"]
+models = ["Model.swift"]
+modes = ["embedded"]

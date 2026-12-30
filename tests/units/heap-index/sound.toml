@@ -1,0 +1,5 @@
+# expect: a trap
+[unit]
+sources = ["core.swift"]
+heap = true
+modes = ["embedded"]

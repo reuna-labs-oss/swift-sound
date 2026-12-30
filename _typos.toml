@@ -1,0 +1,7 @@
+[default.extend-words]
+cpy = "cpy"        # memcpy, inside a pattern
+inouts = "inouts"  # Swift's inout parameters
+ba = "ba"          # the start of a commit hash
+
+[files]
+extend-exclude = ["LICENSES/", "benchmarks/licenses/", "benchmarks/*/upstream/"]

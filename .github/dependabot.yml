@@ -1,0 +1,15 @@
+# The Swift, SAW and KLEE versions in toolchain.lock are not here: a new one is adopted by hand, with a full run.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      hooks: { patterns: ["*"] }

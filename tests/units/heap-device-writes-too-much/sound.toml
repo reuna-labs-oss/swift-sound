@@ -1,0 +1,7 @@
+# expect: a pointer used outside its object
+[unit]
+sources = ["core.swift"]
+models = ["Model.swift"]
+unsafe = true
+heap = true
+modes = ["embedded"]

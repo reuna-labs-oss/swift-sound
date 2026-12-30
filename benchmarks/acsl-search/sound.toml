@@ -1,0 +1,111 @@
+[unit]
+sources = ["search.swift"]
+spec = "Search.cry"
+
+[[contract]]
+function = "find"
+requires = "range2"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "find_ensures"
+
+[[contract]]
+function = "count"
+requires = "range2"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "count_ensures"
+
+[[contract]]
+function = "mismatch"
+requires = "range_two"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "mismatch_ensures"
+
+[[contract]]
+function = "equal"
+requires = "range_two"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "equal_ensures"
+
+[[contract]]
+function = "adjacentFind"
+requires = "range1"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "adjacentFind_ensures"
+
+[[contract]]
+function = "search"
+requires = "search_requires"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "search_ensures"
+
+[[contract]]
+function = "maxElement"
+requires = "range1"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "maxElement_ensures"
+
+[[contract]]
+function = "lowerBound"
+requires = "increasing"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "lowerBound_ensures"
+
+[[contract]]
+function = "upperBound"
+requires = "increasing"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "upperBound_ensures"
+
+[[contract]]
+function = "equalRange"
+requires = "increasing"
+discharged_by = ["caller: passes a valid range, as in ACSL"]
+ensures = "equalRange_ensures"
+
+[[mutant]]
+name = "find-not-the-first"
+kills = "find"
+find = "if a[Int(i)] == v { return i }"
+replace = "if a[Int(n - 1 - i)] == v { return n - 1 - i }"
+
+[[mutant]]
+name = "adjacent-reads-one-too-far"
+kills = "adjacentFind"
+find = "while i + 1 < n {"
+replace = "while i < n {"
+
+[[mutant]]
+name = "search-stops-early"
+kills = "search"
+find = "while i <= n - p {"
+replace = "while i < n - p {"
+
+[[mutant]]
+name = "last-maximum"
+kills = "maxElement"
+find = "if a[Int(max)] < a[Int(i)]"
+replace = "if a[Int(max)] <= a[Int(i)]"
+
+[[mutant]]
+name = "lower-is-upper"
+kills = "lowerBound"
+find = "if a[Int(middle)] < v"
+replace = "if a[Int(middle)] <= v"
+
+[[mutant]]
+name = "bisection-skips-one"
+kills = "upperBound"
+find = "else { right = middle }\n    }\n    return right"
+replace = "else { right = middle == 0 ? 0 : middle - 1 }\n    }\n    return right"
+
+[[mutant]]
+name = "range-ends-exchanged"
+kills = "equalRange"
+find = "(lowerBound(a, n, v), upperBound(a, n, v))"
+replace = "(upperBound(a, n, v), lowerBound(a, n, v))"
+
+[[mutant]]
+name = "mismatch-ignores-the-first"
+kills = "mismatch"
+find = "var i: UInt32 = 0\n    while i < n {\n        if a[Int(i)] != b[Int(i)]"
+replace = "var i: UInt32 = n > 0 ? 1 : 0\n    while i < n {\n        if a[Int(i)] != b[Int(i)]"

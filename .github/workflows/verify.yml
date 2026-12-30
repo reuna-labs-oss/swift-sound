@@ -1,0 +1,72 @@
+name: verify
+
+on: # changes to the documentation alone are skipped: these machines are the expensive ones
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+# macos-26: InlineArray in standard Swift needs macOS 26, and the pinned SAW is for Apple silicon.
+# `sound replay` is not run here: it needs Docker, which these machines do not have.
+jobs:
+  quick:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository] the checkout above is this commit
+      - run: ./sound selftest
+      - run: ./sound all examples --arch arm64,armv7em
+        if: ${{ !cancelled() }}
+
+  weekly:
+    # A private repository pays for these machines, so there it only runs by hand.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && !github.event.repository.private)
+    runs-on: macos-26
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: acsl
+            args: all benchmarks/acsl-containers benchmarks/acsl-search benchmarks/acsl-sorting
+          - name: saw
+            args: all benchmarks/saw-basics benchmarks/saw-salsa20 benchmarks/saw-zuc
+          - name: stainless
+            args: all benchmarks/stainless-invalid benchmarks/stainless-state benchmarks/stainless-valid
+          - name: targets-64
+            args: check examples benchmarks --mode embedded --arch x86_64,riscv64
+          - name: targets-32
+            args: check examples benchmarks --mode embedded --arch i686,armv6m,riscv32,wasm32
+    name: weekly ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository] the checkout above is this commit
+      - run: ./sound $ARGS --json results.json
+        env:
+          ARGS: ${{ matrix.args }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-${{ matrix.name }}
+          path: results.json
+          if-no-files-found: warn

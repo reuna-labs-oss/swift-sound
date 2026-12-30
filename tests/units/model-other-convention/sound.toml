@@ -1,0 +1,5 @@
+# expect: calling convention
+[unit]
+sources = ["core.swift"]
+models = ["Model.swift"]
+modes = ["embedded"]

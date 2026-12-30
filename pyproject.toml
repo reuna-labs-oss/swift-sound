@@ -1,0 +1,27 @@
+# Only the settings of the linters. sound has no dependencies and is not a package: `./sound` runs it.
+[tool.ruff]
+line-length = 140
+target-version = "py313"
+extend-include = ["sound"]
+extend-exclude = [".sound"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PLE", "PLW", "RUF", "C4", "SIM"]
+ignore = [
+    "E501",    # the formatter breaks code; what is left is text, and long patterns
+    "E731", "E741",
+    "S603", "S607",  # starting tools is what sound does; arguments are lists, never a shell's text
+    "SIM108", "RUF001", "RUF005",
+    "PLW2901",
+    "B008",    # `f=f` pins a loop variable, and the default is made once per task on purpose
+]
+
+[tool.pyright]
+include = ["soundlib", "sound"]
+typeCheckingMode = "basic"
+# The pattern matches of a compiler's output are not each tested for None. Where one fails, the error
+# becomes a FAIL (see common.execute), never a pass.
+reportOptionalMemberAccess = false
+reportOptionalSubscript = false
+reportOptionalIterable = false
+reportOptionalOperand = false

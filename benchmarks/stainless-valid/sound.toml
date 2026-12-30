@@ -1,0 +1,26 @@
+[unit]
+sources = ["core.swift"]
+
+[[mutant]]
+name = "rounds-up"
+kills = "magicMean"
+find = "((x ^ y) >> 1)"
+replace = "((x ^ y) >> 1) &+ ((x ^ y) & 1)"
+
+[[mutant]]
+name = "mean-overflows"
+kills = "mean"
+find = "return x + (y - x) / 2\n}\n\n// ---- BooleanOps"
+replace = "return (x + y) / 2\n}\n\n// ---- BooleanOps"
+
+[[mutant]]
+name = "rotates-the-other-way"
+kills = "rotateLeft"
+find = ">> (32 - n)"
+replace = ">> (31 - n)"
+
+[[mutant]]             # only the checked proof sees this: the shipped code is still right
+name = "breaks-a-precondition"
+kills = "byteHun"
+find = "Int8(truncatingIfNeeded: i)"
+replace = "Int16(truncatingIfNeeded: i)"

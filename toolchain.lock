@@ -1,0 +1,35 @@
+# The versions every recorded result was produced with. sound refuses others. Where they are on this
+# machine: SOUND_SWIFT_BIN and SOUND_SAW_BIN, or toolchain.local.toml, or the default `bin` below.
+[swift]
+version = "swift-6.4.4-RELEASE"
+url = "https://download.swift.org/swift-6.4.4-release/xcode/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-osx.pkg"
+sha256 = "8ecb914aee986ea04776d845a1c9409293ff125e212945763bb6890756c005e1"
+# Where the swift.org installer puts it, and tools/fetch-swift.sh. Xcode's own compiler has no Embedded standard library.
+bin = "~/Library/Developer/Toolchains/swift-6.4.4-RELEASE.xctoolchain/usr/bin"
+
+[saw]
+version = "1.6 (68eed5f release-1.6)"
+url = "https://github.com/GaloisInc/saw-script/releases/download/v1.6/saw-1.6-macos-15-ARM64-with-solvers.tar.gz"
+sha256 = "88adabd81dc67cd37183044446ecdd05e6bd3a8d62d2b0392a64ec8c02ad32f4"
+bin = "~/.cache/swift-sound/saw-1.6/bin"   # tools/fetch-saw.sh installs it there
+
+[targets.embedded]
+arm64 = "aarch64-none-none-elf"
+x86_64 = "x86_64-unknown-none-elf"
+riscv64 = "riscv64-none-none-eabi"
+i686 = "i686-unknown-none-elf"
+armv7em = "armv7em-none-none-eabi"    # Cortex-M4, M7
+armv6m = "armv6m-none-none-eabi"      # Cortex-M0, M0+
+riscv32 = "riscv32-none-none-eabi"
+wasm32 = "wasm32-unknown-none-wasm"
+
+[targets.standard]
+# InlineArray needs the macOS 26 runtime's metadata in standard Swift.
+arm64 = "arm64-apple-macosx26.0"
+x86_64 = "x86_64-apple-macosx26.0"
+
+[klee]
+version = "3.3"
+image = "klee/klee@sha256:a6111e88b6b628a8a7161c20dc802090eaa5139fd33e1118a89ff31e08402bc8"
+# Runs the static Embedded test binary. Any linux/arm64 image would do.
+arm64_runner = "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"

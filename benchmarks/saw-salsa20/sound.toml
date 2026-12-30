@@ -1,0 +1,58 @@
+[unit]
+sources = ["salsa20.swift"]
+spec = "SalsaSpec.cry"
+cryptol_path = ["upstream"]
+
+[[contract]]
+function = "quarterround"
+spec = "quarterround"
+
+[[contract]]
+function = "rowround"
+spec = "rowround"
+
+[[contract]]
+function = "columnround"
+spec = "columnround"
+
+[[contract]]
+function = "doubleround"
+spec = "doubleround"
+
+[[contract]]
+function = "hash"
+uncompared = "LLVM makes other choices when it reads its own printed IR back, even with nothing removed"
+spec = "hash"
+
+[[lemma]]
+name = "vectors"
+prop = "vectors"
+
+[[lemma]]
+name = "columnround_is_transpose_of_rowround"
+prop = "columnround_is_transpose_of_rowround"
+over = ["InlineArray<16, UInt32>"]
+
+[[mutant]]
+name = "rotation-by-8"
+kills = "quarterround"
+find = "    y[1] = y[1] ^ rotl(y[0] &+ y[3], 7)"
+replace = "    y[1] = y[1] ^ rotl(y[0] &+ y[3], 8)"
+
+[[mutant]]
+name = "row-order-wrong"
+kills = "rowround"
+find = "quarter(&x, 5, 6, 7, 4)"
+replace = "quarter(&x, 4, 5, 6, 7)"
+
+[[mutant]]
+name = "rounds-swapped"
+kills = "doubleround"
+find = "    columnround(&x)\n    rowround(&x)"
+replace = "    rowround(&x)\n    columnround(&x)"
+
+[[mutant]]
+name = "nine-double-rounds"
+kills = "hash"
+find = "while i < 10 {"
+replace = "while i < 9 {"

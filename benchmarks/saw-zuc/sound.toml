@@ -1,0 +1,106 @@
+[unit]
+sources = ["zuc.swift"]
+spec = "ZucSpec.cry"
+cryptol_path = ["upstream"]
+
+[[contract]]
+function = "addM"
+spec = "addM"
+requires = "addM_requires"
+discharged_by = ["loaded_state_is_valid", "step_keeps_state_valid"]
+
+[[contract]]
+function = "mulByPow2"
+spec = "mulByPow2"
+requires = "mulByPow2_requires"
+discharged_by = ["loaded_state_is_valid", "step_keeps_state_valid"]
+
+[[contract]]
+function = "lfsrWithInitialisationMode"
+spec = "lfsrWithInitialisationMode"
+requires = "lfsr_requires"
+discharged_by = ["loaded_state_is_valid", "step_keeps_state_valid", "caller: u is the output of F shifted right by one"]
+
+[[contract]]
+function = "bitReorganization"
+spec = "bitReorganization"
+requires = "ok"
+discharged_by = ["loaded_state_is_valid", "step_keeps_state_valid"]
+
+[[contract]]
+function = "l1"
+spec = "l1"
+
+[[contract]]
+function = "l2"
+spec = "l2"
+
+[[contract]]
+function = "sbox"
+spec = "sbox"
+
+[[contract]]
+function = "loadKey"
+spec = "loadKey"
+
+[[lemma]]
+name = "sbox_example"
+prop = "sbox_example"
+
+[[lemma]]
+name = "loaded_state_is_valid"
+prop = "loaded_state_is_valid"
+over = ["InlineArray<16, UInt8>", "InlineArray<16, UInt8>"]
+
+[[lemma]]
+name = "step_keeps_state_valid"
+prop = "step_keeps_state_valid"
+over = ["LFSR", "UInt32"]
+
+[[lemma]]
+name = "no_iv_collision"
+prop = "no_iv_collision"
+over = ["InlineArray<16, UInt8>", "InlineArray<16, UInt8>", "InlineArray<16, UInt8>"]
+
+# ZUC 1.4: an exclusive or here let two vectors reach the same state. Version 1.5 fixed it.
+[[mutant]]
+name = "zuc-1.4"
+kills = "lfsrWithInitialisationMode"
+find = "let v = addM(f, u)"
+replace = "let v = f ^ u"
+
+[[mutant]]
+name = "zero-word-kept"
+kills = "lfsrWithInitialisationMode"
+find = "v == 0 ? 0x7fff_ffff : v"
+replace = "v"
+
+[[mutant]]
+name = "carry-dropped"
+kills = "addM"
+find = "(c & 0x7fff_ffff) + 1 : c"
+replace = "(c & 0x7fff_ffff) : c"
+
+[[mutant]]
+name = "tables-exchanged"
+kills = "sbox"
+find = "UInt32(s1[Int(x & 0xff)])"
+replace = "UInt32(s0[Int(x & 0xff)])"
+
+[[mutant]]
+name = "rotation-wrong"
+kills = "l2"
+find = "rot(x, 22)"
+replace = "rot(x, 23)"
+
+[[mutant]]
+name = "half-words-exchanged"
+kills = "bitReorganization"
+find = "((s.s[11] & 0xffff) << 16) | (s.s[9] >> 15)"
+replace = "((s.s[9] & 0xffff) << 16) | (s.s[11] >> 15)"
+
+[[mutant]]
+name = "constants-shifted"
+kills = "loadKey"
+find = "d[i] << 8"
+replace = "d[i] << 7"

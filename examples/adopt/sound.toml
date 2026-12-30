@@ -1,0 +1,25 @@
+# Proofs about a part of existing code, which stays as it is.
+[unit]
+sources = ["Timer.swift"]
+proofs = ["Proofs.swift"]       # functions with contracts, beside the code
+models = ["Clock.swift"]        # the C functions it calls
+partial = true                  # only what has a contract is verified
+swift_flags = ["-import-bridging-header", "{dir}/clock.h"]
+modes = ["embedded"]
+
+[[build]]
+name = "board"
+arch = "armv6m"
+swift_flags = ["-Xcc", "-mfloat-abi=soft"]
+
+[[mutant]]
+name = "failure-ignored"
+kills = "nowIsWhatTheClockSaid"
+find = "clock_read(&t) == 0, "
+replace = "clock_read(&t) <= 0, "
+
+[[mutant]]
+name = "alarm-too-early"
+kills = "startSetsOneAlarm"
+find = "clock_alarm(at)"
+replace = "clock_alarm(now.seconds)"

@@ -1,0 +1,5 @@
+# expect: class_decl is outside the subset
+[unit]
+sources = ["core.swift"]
+heap = true
+modes = ["embedded"]

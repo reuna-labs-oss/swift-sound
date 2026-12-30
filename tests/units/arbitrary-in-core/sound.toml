@@ -1,0 +1,5 @@
+# expect: call leaves the core: @sound_arbitrary
+[unit]
+sources = ["core.swift"]
+
+modes = ["embedded"]

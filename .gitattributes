@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cry linguist-language=Haskell
+benchmarks/*/upstream/** linguist-vendored
+benchmarks/licenses/** linguist-vendored

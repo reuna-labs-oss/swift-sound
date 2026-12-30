@@ -1,0 +1,5 @@
+# expect: async
+[unit]
+sources = ["core.swift"]
+heap = true
+modes = ["embedded"]
