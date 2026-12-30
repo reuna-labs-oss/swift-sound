@@ -6,7 +6,7 @@ from typing import Any
 
 from . import dbc, objects
 from .common import HOST_ARCH, LOCK, ROOT, Fail, Skip, run, workdir
-from .ir import Module, gate_ir, ir_clang
+from .ir import Module, gate_ir, ir_clang, unused_poison
 from .swift import STRICT, Cfg, dump_ast, gate_ast, swiftc
 
 
@@ -22,10 +22,12 @@ def prove(us, sel):
     T = []
     for u in us:
         cs = u.configs(*sel)
-        for l in u.lemmas if cs else []:
+        # Swift Int and conditional types can vary by target, mode and named build.
+        sources = {c.source: c for c in cs}
+        for l, source in itertools.product(u.lemmas, sources):
 
-            def lem(u=u, l=l, cfg=cs[0]):
-                d = workdir(u.name, "lemma", l["name"])
+            def lem(u=u, l=l, cfg=sources[source]):
+                d = workdir(u.name, "lemma", *cfg.source, l["name"])
                 imp = 'import "Types.cry";\n'
                 rc, log = u.saw(
                     f'import "{u.spec}";\n{imp}prove_print {l.get("solver", u.solver)} {{{{ {u.lemma_term(l, cfg)} }}}};\nprint "SOUND-PROVED";\n',
@@ -36,7 +38,7 @@ def prove(us, sel):
                     raise Fail(log[-600:])
                 return "proved"
 
-            T.append((f"lemma/{u.name}/{l['name']}", lem))
+            T.append((f"lemma/{u.name}/{'/'.join(source)}/{l['name']}", lem))
         for cfg in cs:
             if u.dbc:
                 T += contracts(u, cfg)
@@ -385,6 +387,50 @@ def selftest():
 
             T.append((f"accept/{c.arch}/{f.stem}", acc))
 
+    def lemma_widths():
+        # Prepare both widths first so an accidentally shared type table cannot pass.
+        d = workdir("selftest", "lemma-widths")
+        (d / "core.swift").write_text("@export(interface) public func identity(_ x: UInt) -> UInt { x }\n")
+        (d / "Spec.cry").write_text("module Spec where\nidentity x = x\nreflexive x = x == x\n")
+        (d / "sound.toml").write_text(
+            '[unit]\nsources = ["core.swift"]\nspec = "Spec.cry"\n[[contract]]\nfunction = "identity"\nspec = "identity"\n'
+            '[[lemma]]\nname = "same"\nprop = "reflexive"\nover = ["UInt"]\n'
+        )
+        u = Unit(d)
+        sel = (["embedded"], ["arm64", "armv7em"], ["O", "Osize"])
+        cs = u.configs(*sel)
+        for c in cs:
+            u.prep(c)
+        for c in cs:
+            if f"[{c.word}]" not in u.lemma_term(u.lemmas[0], c):
+                raise Fail(f"wrong lemma width for {c}")
+        names = [name for name, _ in prove([u], sel) if name.startswith("lemma/")]
+        if sorted(names) != ["lemma/lemma-widths/embedded/arm64/same", "lemma/lemma-widths/embedded/armv7em/same"]:
+            raise Fail(f"expected one lemma per target, got {names}")
+        return "32-bit and 64-bit lemmas are distinct"
+
+    T.append(("unit/lemma-widths", lemma_widths))
+
+    # noundef on the definition or the call is a constraint even on an unused argument.
+    for value, where in itertools.product(("poison", "undef"), ("definition", "call")):
+
+        def reject_attribute(value=value, where=where):
+            formal = "noundef " if where == "definition" else ""
+            actual = "noundef " if where == "call" else ""
+            ir = (
+                f"define i8 @k(i8 {formal}%p) {{\n  ret i8 0\n}}\n"
+                f"define i8 @s() {{\n  %r = call i8 @k(i8 {actual}{value})\n  ret i8 %r\n}}\n"
+            )
+            try:
+                unused_poison(ir)
+            except Fail as e:
+                if "expected a plain scalar" in str(e):
+                    return "refused"
+                raise
+            raise Fail("erased an argument that must be defined")
+
+        T.append((f"encoding/{value}-noundef-{where}", reject_attribute))
+
     # The poison encoding: it must accept unused poison and refuse poison that escapes.
     head = "%c = icmp ult i8 %x, -1\n  %a = add nuw i8 %x, 1\n  "
     cases = {
@@ -428,7 +474,7 @@ def selftest():
         "returned-far-shift-refused": ("%q = lshr i8 %x, %x\n  %r = or i8 %q, 0\n  ret i8 %r", "h", False),
         "lossy-exact-shift-refused": ("%q = lshr exact i8 %x, 1\n  ret i8 %q", "h", False),
         "unused-poison-argument-accepted": (
-            "%u = call i8 @k(i8 poison, i8 %x)\n  %d = add i8 %u, 1\n  %r = select i1 %c, i8 %d, i8 0\n  ret i8 %r\n}\ndefine internal i8 @k(i8 noundef %p, i8 %q) {\n  ret i8 %q",
+            "%u = call i8 @k(i8 poison, i8 %x)\n  %d = add i8 %u, 1\n  %r = select i1 %c, i8 %d, i8 0\n  ret i8 %r\n}\ndefine internal i8 @k(i8 %p, i8 %q) {\n  ret i8 %q",
             "f",
             True,
         ),

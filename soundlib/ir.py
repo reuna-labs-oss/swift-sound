@@ -482,18 +482,29 @@ def arguments(line, at):
 
 def unused_poison(text):
     """LLVM passes poison for a parameter that the called function never mentions. SAW refuses to pass
-    poison, so zero goes there. For a parameter that is mentioned, nothing changes."""
+    poison, so zero goes there only for an unused scalar with reviewed attributes. A call can itself require a
+    defined argument (notably noundef on either side), even if the callee never reads it."""
     unused = {}
     for n, body in Module(text).funcs.items():
         head, _, rest = body.partition("\n")
         ps, _ = arguments(head, head.index(n + "(") + len(n))
         used = set(re.findall(REG, rest))
-        unused[n] = {i for i, p in enumerate(ps) if (r := re.search(rf"({REG})$", p.strip())) and r[1] not in used}
+        unused[n] = {i: p.strip() for i, p in enumerate(ps) if (r := re.search(rf"({REG})$", p.strip())) and r[1] not in used}
     out = []
     for l in text.splitlines():
         if re.search(r"\bcall\b.* (poison|undef)\b", l) and (c := re.search(NAME + r"(?=\()", l)) and unused.get(c[0]):
             items, end = arguments(l, c.end())
-            items = [re.sub(r" (poison|undef)$", " zeroinitializer", x) if i in unused[c[0]] else x for i, x in enumerate(items)]
+            for i, formal in unused[c[0]].items():
+                if i >= len(items) or not re.search(r" (poison|undef)$", items[i]):
+                    continue
+                # Only rewrite a bare integer or pointer on both sides. Attributes such as
+                # dereferenceable can imply noundef, so a blacklist is insufficient.
+                # Typed throws also emits a dummy swiftself pointer, with no definedness constraint.
+                attrs = r"(?:(?:swiftself|readnone|captures\(none\)) )*"
+                plain = re.fullmatch(rf"(i\d+|ptr) {attrs}{REG}", formal)
+                if not plain or not re.fullmatch(rf"{plain[1]} {attrs}(poison|undef)", items[i].strip()):
+                    raise Fail(f"cannot erase poison or undef for {c[0]} argument {i}: expected a plain scalar on both sides")
+                items[i] = re.sub(r" (poison|undef)$", " zeroinitializer", items[i])
             l = l[: c.end()] + "(" + ",".join(items) + ")" + l[end:]
         out.append(l)
     return "\n".join(out) + "\n"
