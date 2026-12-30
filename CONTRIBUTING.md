@@ -57,6 +57,31 @@ to express the expected result. Add a case that exercises the rewrite, a check t
 and a deliberate error that the comparison can detect. A compiler failure, crash or missing
 test case fails the run. See [the trust boundary](docs/TCB.md) for the limits of this test.
 
+## Checking scalar rewrites with Alive2
+
+The separate Linux CI job builds [Alive2 v21.0](https://github.com/AliveToolkit/alive2/tree/v21.0)
+from the commit pinned in `tools/build-alive2.sh`. It needs LLVM 21 with RTTI, Z3 development
+headers, Git, CMake, Ninja, re2c, a C++20 compiler and Python 3.13. See the `alive2` job in
+`.github/workflows/verify.yml` for the Debian 13 packages and backports source.
+
+```sh
+tools/build-alive2.sh
+python3 -m unittest discover -s tests -p test_alive2.py
+python3 -m tools.check_alive2
+```
+
+Use `--alive-tv /path/to/alive-tv` for an existing build. The job saves every generated
+LLVM pair, the verifier output and `summary.json` under `results/alive2/`. To reproduce
+a single check, run the following from the repository root.
+
+```sh
+.sound/alive2/alive-tv --always-verify --bidirectional --smt-to=30000 results/alive2/shl_nsw_i64.ll
+```
+
+Check the verdict in both directions. The process can exit zero on a failed proof.
+The four `control_*` inputs intentionally produce counterexamples. Keep the reference
+independent of the rewrite implementation when extending the operation matrix.
+
 ## Porting a benchmark
 
 Name the source and its commit in `benchmarks/README.md`, put its licence text in `benchmarks/licenses/`, and add the

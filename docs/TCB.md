@@ -63,6 +63,29 @@ valid boolean loads and an unused poison argument. Three deliberately incorrect 
 produce numerical mismatches. This tests the selected rewrites on the host. It neither proves
 their equivalence in general nor checks the solver, all LLVM semantics or other target layouts.
 
+**Alive2 translation validation.** For each of the 21 operation variants above, CI checks
+an isolated LLVM function at widths 1, 4, 8, 16, 32 and 64. Each comparison must refine
+in both directions. Ordinary forward refinement alone permits replacing poison with a
+concrete value. That could hide a case the proof must consider.
+
+- For flagged arithmetic and shifts the reference computes overflow at double width,
+  checks discarded bits and guards out-of-range shifts. It selects a symbolic input
+  whenever the original operation would be poison. The generated rewrite receives that
+  same input in place of the one call that supplies arbitrary bits. All operands and
+  that input are defined bit patterns (`noundef`). This checks all possible choices for
+  a single operation, including ones the two native samples miss.
+- For saturation the reference calls the LLVM intrinsic. The test checks the generated
+  wrapper's argument order and compares the helper body directly, since Alive2 checks
+  individual functions.
+- Three deliberate errors must yield value counterexamples. A fourth control drops
+  `nuw` and must pass forward refinement but fail in reverse. Incomplete proofs fail CI.
+
+This checks Sound's generated scalar rewrites against the reference in `tools/check_alive2.py`.
+The reference, test adapters, Alive2, LLVM and Z3 are trusted for this evidence. It does
+not establish which values may safely become arbitrary in a program, independence across
+multiple uses, the SAW encoding, or equivalence for whole Swift functions. It does not
+change the meaning of a Sound PASS.
+
 **Rewrites in SAW's copy of the IR:**
 
 - *Speculated overflow.* LLVM may compute `level + 1` before the check that guards it. When such a
