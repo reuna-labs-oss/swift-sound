@@ -13,7 +13,7 @@
 
 `Int` has the width of the target in the proof too, so code that overflows only on a 32-bit chip fails
 there and passes on arm64. AVR is not in the list: Swift 6.4.4 crashes on ordinary code for it.
-Machine code is compared, and replayed, for arm64 only.
+Both hosts compare arm64 objects. Replay needs an Apple silicon Mac with Docker.
 
 ## The build you ship
 

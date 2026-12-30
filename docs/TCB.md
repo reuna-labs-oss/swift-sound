@@ -4,7 +4,9 @@
 that satisfies the precondition, the function terminates without trapping or undefined behaviour
 and its result satisfies the contract.
 
-A run covers the modes, architectures and levels it was given. It says nothing about the others.
+A run covers the configurations listed as checked. A skipped check provides no evidence.
+Cryptol lemmas run once per mode, architecture and named build. The optimization levels share
+the same Swift type environment.
 
 **It trusts:**
 
@@ -54,7 +56,10 @@ tests its machine code.
   When it could reach a branch, an address or a call, nothing is relaxed. SAW's own
   `enable_lax_arithmetic` was rejected: it accepts code that returns poison.
 - *Speculated shifts* by the width or more, which 32-bit targets use for 64-bit shifts, are treated alike.
-- *Poison for an unused parameter* becomes zero, only when the called function never mentions it.
+- *Literal poison or undef for an unused parameter* becomes zero only for a matching integer or pointer
+  that the callee never mentions. The allowed parameter attributes on both sides are `readnone`,
+  `captures(none)` and `swiftself`. Any others block the rewrite. In particular, LLVM's `noundef`
+  requires a defined argument at the call even when the callee does not use the value.
 - *The data layout* of 32-bit Arm and RISC-V, which SAW cannot parse, is replaced by that of wasm32. Integers
   and pointers have the same size and alignment in both. A layout with anything else in it is refused, and so
   is a struct that holds a vector, which is aligned differently.

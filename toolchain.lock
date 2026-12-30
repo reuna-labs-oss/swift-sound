@@ -33,3 +33,17 @@ version = "3.3"
 image = "klee/klee@sha256:a6111e88b6b628a8a7161c20dc802090eaa5139fd33e1118a89ff31e08402bc8"
 # Runs the static Embedded test binary. Any linux/arm64 image would do.
 arm64_runner = "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"
+
+# x86-64 Linux host, Ubuntu 24.04 archives. Same releases as the macOS tools above.
+[linux.swift]
+url = "https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz"
+sha256 = "d43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6"
+bin = "~/.cache/swift-sound/swift-6.4.4/usr/bin"
+
+[linux.saw]
+url = "https://github.com/GaloisInc/saw-script/releases/download/v1.6/saw-1.6-ubuntu-24.04-X64-with-solvers.tar.gz"
+sha256 = "0b25c8b32db8b4a7ec32d6700024af60bb2a0398ee350b630dd84ff377c938f7"
+bin = "~/.cache/swift-sound/saw-1.6-linux/bin"
+
+[linux.standard]
+x86_64 = "x86_64-unknown-linux-gnu"

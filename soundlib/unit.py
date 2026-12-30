@@ -281,7 +281,7 @@ class Unit:
             p = Program(asts, self.module, cfg.word)
             hs = [harness.Harness(p.function(c["function"], cfg.mode == "embedded"), i) for i, c in enumerate(self.contracts)]
             over = {l["name"]: [p.parse(t) for t in l["over"]] for l in self.lemmas if "over" in l}
-            self._over = over
+            self._over[cfg.source] = over
             (d / "Types.cry").write_text(harness.cryptol_types([h.fn for h in hs], [t for ts in over.values() for t in ts]))
             (d / "sound_harness.swift").write_text(harness.swift_file(hs))
             return asts, hs, d
@@ -382,7 +382,7 @@ class Unit:
 
     def lemma_term(self, l, cfg):
         self.prep(cfg)
-        return harness.forall(l["prop"], self._over[l["name"]]) if "over" in l else l["prop"]
+        return harness.forall(l["prop"], self._over[cfg.source][l["name"]]) if "over" in l else l["prop"]
 
     def saw(self, script, path, cfg):
         self.check_spec(cfg)

@@ -2,12 +2,16 @@
 
 ## Set up
 
-An Apple silicon Mac with macOS 26 and Python 3.13 or later. Both scripts check a SHA-256 from `toolchain.lock`.
+Use Python 3.13 or later. On macOS 26 use an Apple silicon Mac with the Xcode command line tools.
+On x86-64 Linux use Ubuntu 24.04 with a C/C++ build environment, curl, tar, gzip, coreutils
+and procps. Install Python 3.13 separately if the system Python is older. The Linux downloads
+are about 1.3 GB together and install under `~/.cache/swift-sound/`. Both scripts check
+new downloads against SHA-256 digests in `toolchain.lock`.
 
 ```sh
-tools/fetch-swift.sh            # Swift from swift.org, 1.6 GB
+tools/fetch-swift.sh            # Swift from swift.org
 tools/fetch-saw.sh              # SAW and its solvers
-./sound selftest                # sound's own tests, about half a minute
+./sound selftest                # sound's own tests
 uvx pre-commit install          # the linters, before each commit
 ```
 
@@ -29,10 +33,17 @@ Before a pull request:
 
 ```sh
 ./sound selftest
-./sound all examples --arch arm64,armv7em
+./sound all examples --arch arm64,armv7em         # macOS
+./sound all examples --arch x86_64,arm64,armv7em  # Linux
 ./sound all benchmarks          # when soundlib changed
-./sound replay examples         # when ir.py, harness.py or objects.py changed; needs Docker
+./sound replay examples         # when ir.py, harness.py or objects.py changed; macOS with Docker
 ```
+
+The Linux and macOS pull request jobs publish JSON reports. Both jobs also run
+`python3 tools/check-examples.py results/examples.json` after `./sound all examples` with
+`--json results/examples.json` and the architectures above. This requires selected proofs,
+delivery checks, a mutation and arm64 machine-code checks to pass even when other checks skip.
+Review the full report for exclusions outside this set.
 
 ## Porting a benchmark
 

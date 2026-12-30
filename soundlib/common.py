@@ -7,6 +7,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 import tomllib
@@ -14,6 +15,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = tomllib.loads((ROOT / "toolchain.lock").read_text())
+LINUX = sys.platform == "linux"
+HOST_ARCH = "x86_64" if LINUX else "arm64"
+if LINUX:
+    for tool in ("swift", "saw"):
+        LOCK[tool].update(LOCK["linux"][tool])
+    LOCK["targets"]["standard"] = LOCK["linux"]["standard"]
 _local = ROOT / "toolchain.local.toml"
 _LOCAL = tomllib.loads(_local.read_text()) if _local.exists() else {}
 SWIFT_BIN, SAW_BIN = (

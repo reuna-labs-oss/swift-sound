@@ -20,5 +20,5 @@ body:
     validations: { required: true }
   - type: input
     id: machine
-    attributes: { label: "macOS version, and the commit of sound" }
+    attributes: { label: "Host OS, architecture and commit of sound" }
     validations: { required: true }

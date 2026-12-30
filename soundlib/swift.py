@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .common import LOCK, ROOT, SWIFT_BIN, Fail, run
+from .common import LINUX, LOCK, ROOT, SWIFT_BIN, Fail, run
 from .ir import GROWS
 
 _sdk = None
@@ -51,6 +51,8 @@ class Cfg:
     def args(self):
         if self.mode == "embedded":
             return ["-enable-experimental-feature", "Embedded", "-target", self.triple]
+        if LINUX:
+            return ["-target", self.triple]
         return ["-sdk", sdk(), "-target", self.triple]
 
 
