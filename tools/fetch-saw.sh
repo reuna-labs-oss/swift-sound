@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install the pinned SAW, with its solvers, where toolchain.lock expects it.
 set -eu
+[ "$(uname -s)" != Linux ] || exec "$(dirname "$0")/fetch-linux.sh" saw
 cd "$(dirname "$0")/.."
 get() { sed -n "/^\[saw\]/,/^\[/s/^$1 = \"\(.*\)\"/\1/p" toolchain.lock; }
 dest="$HOME/.cache/swift-sound/saw-1.6"

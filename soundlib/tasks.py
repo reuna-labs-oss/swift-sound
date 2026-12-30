@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from . import dbc, objects
-from .common import LOCK, ROOT, Fail, Skip, run, workdir
+from .common import HOST_ARCH, LOCK, ROOT, Fail, Skip, run, workdir
 from .ir import Module, gate_ir, ir_clang
 from .swift import STRICT, Cfg, dump_ast, gate_ast, swiftc
 
@@ -293,7 +293,7 @@ def selftest():
     for f in sorted((ROOT / "tests/reject").glob("*.swift")):
         for mode in ("embedded", "standard"):
 
-            def rej(f=f, cfg=Cfg(mode, "arm64", "Osize")):
+            def rej(f=f, cfg=Cfg(mode, HOST_ARCH if mode == "standard" else "arm64", "Osize")):
                 d = workdir("selftest", "reject", cfg.mode, f.stem)
                 want = re.search(r"^// expect: (\w+)", f.read_text(), re.M).group(1)
                 why = {}
@@ -331,7 +331,7 @@ def selftest():
             try:
                 u = Unit(d / f.name)
                 todo: list[Any] = [lambda: u.gate(cfg)] + [t for _, t in contracts(u, cfg)]
-                todo.append(lambda: u.front(Cfg("standard", "arm64", "Osize")) and None)
+                todo.append(lambda: u.front(Cfg("standard", HOST_ARCH, "Osize")) and None)
             except Fail as e:
                 seen, todo = [str(e)], []
             for t in todo:

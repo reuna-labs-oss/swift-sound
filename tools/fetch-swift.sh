@@ -1,6 +1,7 @@
 #!/bin/sh
 # Install the pinned Swift toolchain for this user, where toolchain.lock expects it.
 set -eu
+[ "$(uname -s)" != Linux ] || exec "$(dirname "$0")/fetch-linux.sh" swift
 cd "$(dirname "$0")/.."
 get() { sed -n "/^\[swift\]/,/^\[/s/^$1 = \"\(.*\)\".*/\1/p" toolchain.lock; }
 dest="$HOME/Library/Developer/Toolchains/$(get version).xctoolchain"

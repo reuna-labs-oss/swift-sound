@@ -16,8 +16,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
-# macos-26: InlineArray in standard Swift needs macOS 26, and the pinned SAW is for Apple silicon.
-# `sound replay` is not run here: it needs Docker, which these machines do not have.
+# macos-26: InlineArray in standard Swift needs macOS 26, with the Apple silicon SAW bundle.
+# The arm64 replay needs Docker on the macOS host, unavailable on the hosted runner.
 jobs:
   quick:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -33,6 +33,30 @@ jobs:
       - run: ./sound selftest
       - run: ./sound all examples --arch arm64,armv7em
         if: ${{ !cancelled() }}
+
+  linux:
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: tools/fetch-swift.sh && tools/fetch-saw.sh
+      - run: ./sound selftest --json results/selftest.json
+      - run: ./sound all examples --arch x86_64,arm64,armv7em --json results/examples.json
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-results
+          path: results/*.json
+          if-no-files-found: error
 
   weekly:
     # A private repository pays for these machines, so there it only runs by hand.

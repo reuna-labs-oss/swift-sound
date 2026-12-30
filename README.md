@@ -10,12 +10,22 @@ tools/fetch-swift.sh && tools/fetch-saw.sh  # once: the pinned Swift, and SAW wi
 ./sound init mycore                         # a new unit: Swift, specification, contract, one mutant
 ./sound all mycore                          # gate, proofs, mutants, machine code, delivery
 ./sound all mycore --mode embedded          # or standard, or both (the default)
-./sound check mycore --arch x86_64,armv7em  # architectures, or all; the default is arm64
+./sound check mycore --arch x86_64,armv7em  # architectures, or all
 ./sound replay mycore                       # KLEE inputs through the real machine code (Docker)
 ```
 
-It needs an Apple silicon Mac with macOS 26 and Python 3.13. Swift 6.4.4 comes from swift.org. `toolchain.lock` has the versions and
-where the tools are looked for. `./sound help` lists the rest.
+Use Python 3.13 or later on x86-64 Linux (Ubuntu 24.04) or Apple silicon (macOS 26).
+Both hosts use Swift 6.4.4 and SAW 1.6. See [the setup instructions](CONTRIBUTING.md) for dependencies.
+
+| Host | Default architecture | Standard Swift targets | Embedded targets |
+|---|---|---|---|
+| Linux x86-64 | `x86_64` | x86-64 Linux | all eight |
+| Apple silicon | `arm64` | arm64 and x86-64 macOS | all eight |
+
+On Linux, `./sound all examples --arch x86_64,arm64` includes native standard Swift and
+cross-compiled Embedded arm64. Object comparison and contract erasure check arm64 only.
+`replay` is separate from `all` and needs an Apple silicon Mac with Docker.
+See `./sound help` for the other commands.
 
 ## Contracts in Swift
 

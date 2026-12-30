@@ -5,7 +5,7 @@
     sound corres [DIR..]    the proved IR generates the machine code swiftc emits, and contracts add none
     sound deliver [DIR..]   a client importing the module calls the proved functions, not a copy
     sound all [DIR..]       the four above
-    sound replay [DIR..]    KLEE inputs through the real machine code (needs Docker)
+    sound replay [DIR..]    KLEE inputs through the real machine code (macOS with Docker)
     sound types DIR         the Cryptol types and signatures a specification can use
     sound init DIR          a new unit, ready to check
     sound selftest          sound's own tests
@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 from . import harness, tasks
-from .common import BUILD, LOCK, ROOT, Fail, doctor, execute, stop_all
+from .common import BUILD, HOST_ARCH, LINUX, LOCK, ROOT, Fail, doctor, execute, stop_all
 from .swift import ARCHS, Cfg
 from .unit import Unit
 
@@ -98,7 +98,7 @@ def main():
     p.add_argument("command", nargs="?", default="help")
     p.add_argument("dirs", nargs="*")
     p.add_argument("--mode", default="both")
-    p.add_argument("--arch", default="arm64")
+    p.add_argument("--arch", default=HOST_ARCH)
     p.add_argument("--opt", default="O,Osize")
     p.add_argument("--json")
     p.add_argument("-v", action="store_true")
@@ -123,6 +123,8 @@ def main():
         raise Fail(f"unknown command {a.command}; choose from init, {', '.join(known)}")
     modes = ["embedded", "standard"] if a.mode == "both" else pick(a.mode, ["embedded", "standard"], "--mode")
     sel = (modes, pick(ARCHS if a.arch == "all" else a.arch, ARCHS, "--arch"), pick(a.opt, ["O", "Osize"], "--opt"))
+    if a.command == "replay" and LINUX:
+        raise Fail("replay needs an Apple silicon Mac with Docker; use check or all on Linux")
     if not doctor():
         return 2
     us = [] if a.command == "selftest" else find(a.dirs)
@@ -187,6 +189,8 @@ def main():
                     "ok": ok,
                     "modes": sel[0],
                     "arch": sel[1],
+                    "host": sys.platform,
+                    "targets": LOCK["targets"],
                     "opt": sel[2],
                     "tools": {k: LOCK[k]["version"] for k in ("swift", "saw", "klee")},
                     "inputs": {os.path.relpath(f, ROOT): hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(files)},
