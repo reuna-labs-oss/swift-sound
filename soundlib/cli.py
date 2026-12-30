@@ -14,8 +14,8 @@ DIR holds a sound.toml, or directories that do; the default is the current direc
 one .swift file with its contracts inside (import Sound).
 
     --mode embedded|standard|both   compilation mode (default both)
-    --arch arm64,x86_64,...         architectures, or all (default arm64). Embedded has also riscv64 and the
-                                    32-bit i686, armv7em, armv6m, riscv32, wasm32
+    --arch arm64,x86_64,...         architectures, or all (default x86_64 on Linux, arm64 on macOS)
+                                    Embedded also has riscv64, i686, armv7em, armv6m, riscv32, wasm32
     --opt O,Osize                   optimization levels (default both)
     --json FILE                     write results with a SHA-256 of every input
     -v                              print every check

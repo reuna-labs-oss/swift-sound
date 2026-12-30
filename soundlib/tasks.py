@@ -391,10 +391,10 @@ def selftest():
         # Prepare both widths first so an accidentally shared type table cannot pass.
         d = workdir("selftest", "lemma-widths")
         (d / "core.swift").write_text("@export(interface) public func identity(_ x: UInt) -> UInt { x }\n")
-        (d / "Spec.cry").write_text("module Spec where\nidentity x = x\nreflexive x = x == x\n")
+        (d / "Spec.cry").write_text("module Spec where\nidentity x = x\nfits32 x = (x >> 32) == 0\n")
         (d / "sound.toml").write_text(
             '[unit]\nsources = ["core.swift"]\nspec = "Spec.cry"\n[[contract]]\nfunction = "identity"\nspec = "identity"\n'
-            '[[lemma]]\nname = "same"\nprop = "reflexive"\nover = ["UInt"]\n'
+            '[[lemma]]\nname = "width"\nprop = "fits32"\nover = ["UInt"]\n'
         )
         u = Unit(d)
         sel = (["embedded"], ["arm64", "armv7em"], ["O", "Osize"])
@@ -404,9 +404,22 @@ def selftest():
         for c in cs:
             if f"[{c.word}]" not in u.lemma_term(u.lemmas[0], c):
                 raise Fail(f"wrong lemma width for {c}")
-        names = [name for name, _ in prove([u], sel) if name.startswith("lemma/")]
-        if sorted(names) != ["lemma/lemma-widths/embedded/arm64/same", "lemma/lemma-widths/embedded/armv7em/same"]:
+        lemmas = [(name, check) for name, check in prove([u], sel) if name.startswith("lemma/")]
+        names = sorted(name for name, _ in lemmas)
+        if names != ["lemma/lemma-widths/embedded/arm64/width", "lemma/lemma-widths/embedded/armv7em/width"]:
             raise Fail(f"expected one lemma per target, got {names}")
+        # Every UInt fits in 32 bits only on the 32-bit target. Require a real counterexample on arm64.
+        for name, check in lemmas:
+            if "/armv7em/" in name:
+                check()
+                continue
+            try:
+                check()
+            except Fail as e:
+                if "Invalid: [" not in str(e) or "q0 =" not in str(e):
+                    raise
+            else:
+                raise Fail("proved that every 64-bit UInt fits in 32 bits")
         return "32-bit and 64-bit lemmas are distinct"
 
     T.append(("unit/lemma-widths", lemma_widths))
