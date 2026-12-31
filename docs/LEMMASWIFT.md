@@ -81,6 +81,20 @@ Sound runs without either dependency. Sound's normal example CI checks the Sound
 | Sound `mutant` | Allowing equality at expiry or passing the wrong revision must produce a counterexample. |
 | Sound `deliver` and `corres` | Check the importing client and, on arm64, object correspondence. Read skipped checks separately. |
 
+## Moving a policy to LemmaSwift
+
+Sound supports [a subset](#supported-comments) of the `//@` syntax from
+[Midspiral’s LemmaSwift](https://github.com/midspiral/LemmaSwift). You can keep these
+contracts with your Swift code as you migrate.
+
+Start with the wrong-revision test above. If `commitGate` passes the current revision twice,
+`mayCommit` can still satisfy every clause. A proof of `mayCommit` alone will miss the bug.
+Before dropping the Sound check, make sure your replacement checks the exported entry point
+and catches that mistake. Repeat the comparison for the builds you ship, including any
+object and delivery checks you depend on. Treat a skipped check as a gap in coverage.
+
+See [Reuna’s retirement plan](PLAN.md#planned-obsolescence) for the project milestones.
+
 ## Why the wrapper exists
 
 Sound requires `@export(interface)` on public Swift proof entries to prevent a client from

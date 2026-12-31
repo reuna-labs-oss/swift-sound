@@ -1,4 +1,23 @@
-# Plan and status (2026-12-30)
+# Plan and status (2026-12-31)
+
+## Planned obsolescence
+
+Reuna plans to retire Sound once we can verify the Embedded Swift code we ship through
+[Midspiral’s LemmaSwift](https://github.com/midspiral/LemmaSwift). This is Reuna’s plan.
+It assumes no commitment from Midspiral to integrate Sound or maintain this repository.
+
+1. **Keep contracts portable.** Maintain [shared examples](LEMMASWIFT.md) that both tools
+   can verify. Pair each with a deliberate bug and record which verifier should catch it.
+2. **Offer the parts Midspiral can reuse.** Our priorities are the Embedded Swift tests,
+   the conformance suite and a way to call Sound’s optimized LLVM verification independently.
+   We’ll keep the two tools’ proof results separate.
+3. **Check the migration on real builds.** For each target and optimization level we rely on,
+   compare the proof obligations, assumptions and counterexamples. Include checks on the
+   exported function and the code its clients actually call. A source proof alone leaves
+   those questions open.
+4. **Deprecate, then archive.** Once Reuna’s workloads have moved, publish migration notes
+   with the last tested tool versions and any remaining limitations. Mark Sound deprecated
+   before archiving this repository for reference.
 
 ## Decisions, and why
 
@@ -51,7 +70,7 @@
 | Contracts in Swift | **done** (`docs/CONTRACTS.md`) | using a proved contract in place of the callee; loop invariants; the line of a trap |
 | M4 reproducibility and hardening | **started**: linters and CI run (`CONTRIBUTING.md`), and the self-tests and examples pass on a second machine; code scanning and the weekly proofs start when the repository is public | a first run of the weekly proofs; an independent review of `soundlib`; a larger adversarial corpus |
 
-## Next, in order
+## Other engineering priorities
 
 1. Object comparison for x86_64. Today its proofs trust that swiftc's object matches the IR.
 2. Contracts on functions that take or return an array, for lengths up to a stated bound.

@@ -1,5 +1,14 @@
 # Contributing
 
+## Where contributions help most
+
+Reuna [plans to retire Sound](docs/PLAN.md#planned-obsolescence) once we can move our
+workloads to [Midspiral’s LemmaSwift](https://github.com/midspiral/LemmaSwift).
+We especially welcome fixes for incorrect verification results, small examples that expose
+differences between the tools, and changes that make the LLVM checks easier to reuse.
+For a shared example, include a passing case and a one-line change that should fail.
+Report a false PASS [privately](SECURITY.md).
+
 ## Set up
 
 Use Python 3.13 or later. On macOS 26 use an Apple silicon Mac with the Xcode command line tools.
