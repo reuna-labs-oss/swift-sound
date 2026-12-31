@@ -30,6 +30,13 @@ function that is mentioned anywhere it is not understood is an error, never igno
 the same module meet a precondition is proved; callers in other modules are trusted. `replay`
 covers public functions, and judges them with the same conditions.
 
+**LemmaSwift comments.** In Swift contract units, `soundlib/lemmaswift.py` binds directive blocks
+to compiler declaration ranges and lowers a [restricted grammar](LEMMASWIFT.md) to Swift Boolean
+expressions. This translation and the explicit mapping to public entry points are trusted.
+The checked build inserts precondition obligations at function entry. The shipping build uses
+the unchanged source. A shared predicate can still encode the wrong requirement. Agreement on an
+example does not prove equivalence of the translators, build configurations or verifiers.
+
 **Private members.** The harness is compiled beside a copy of the source in which `private` says
 `internal`, so that it can build any value. In `prove` the core itself is compiled unchanged. In `checked`
 the copy is what is proved. A name that means something else once it is visible would differ there.

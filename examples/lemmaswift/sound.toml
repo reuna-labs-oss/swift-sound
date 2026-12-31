@@ -1,0 +1,15 @@
+[unit]
+sources = ["Core/Policy.swift"]
+lemmaswift = { mayCommit = "commitGate" }
+
+[[mutant]]
+name = "expired"
+kills = "commitGate"
+find = "return current == reserved && now < expiry"
+replace = "return current == reserved && now <= expiry"
+
+[[mutant]]
+name = "wrong-revision"
+kills = "commitGate"
+find = "mayCommit(current, reserved,"
+replace = "mayCommit(current, current,"

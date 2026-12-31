@@ -21,6 +21,7 @@ obligations in both proofs, and `arbitrary()` in them is any value.
 
 import re
 
+from . import lemmaswift
 from .common import ROOT, SWIFT_BIN, Fail, Once, run, workdir
 from .harness import Buffer, SwiftGen, swift_file
 from .swift import STRICT, Cfg, Fn, edited, ident, swiftc, unveil
@@ -116,6 +117,7 @@ class Func:
         self.symbol = self.c or sil[0] if self.c or sil else ("$e" if embedded else "$s") + (usr[:-1] + "C" if init else usr)
         self.full = f"{self.short}({args})"
         body = d.get("body") or {}
+        self.pre, self.post = [], []
         self.sites, head = [], True
         for e in body.get("elements", []):
             k = callee(e)
@@ -193,8 +195,8 @@ class Harness:
         names = {n for n, _ in ps}
 
         # The conditions
-        reqs = [s for s in f.sites if s.kind == "require"]
-        post, threw = [], []
+        reqs = [s for s in f.sites if s.kind == "require"] + f.pre
+        post, threw = [(s, s.expression) for s in f.post], []
         for s in f.sites:
             if s.kind == "throwing" and not fn.throws:
                 raise Fail(f"{where}{s.line}: {f.full} does not throw")
@@ -327,7 +329,7 @@ class Harness:
 class Front:
     """The contracts of one unit in one configuration, and the harness files made from them."""
 
-    def __init__(self, p, asts, embedded, proofs=(), models=(), partial=False):
+    def __init__(self, p, asts, embedded, proofs=(), models=(), partial=False, exports=None):
         """proofs: files among the asts that are not part of the core. models: the asts of the environment,
         which is a module of its own. partial: only functions with a contract are verified."""
         self.p, self.whys, self.funcs, self.refs, self.rules, self._inv, self.invs = p, [], [], {}, [], {}, []
@@ -342,6 +344,7 @@ class Front:
         self.conformers = {id(d) for d in p.decls.values() if d["interface_type"].replace("mD", "D") in self.conformers}
         for path, tree in [*asts, *models]:
             self.scan(tree["items"], "", path, embedded)
+        lemmaswift.attach(self, asts, exports or {})
         self.modelled = {f.symbol: f for f in self.funcs if f.path in self.models and f.symbol[0] != "$"}
         for n, f in self.modelled.items():  # a call to the declaration is a call to the model
             self.refs["c:@F@" + n] = {f.usr}
@@ -390,7 +393,7 @@ class Front:
             f for f in core if not f.generic and (f.access not in ("private", "fileprivate") or any(s.kind != "require" for s in f.sites))
         ]
         if partial:
-            self.open = [f for f in self.open if f.sites or f.checks]
+            self.open = [f for f in self.open if f.sites or f.checks or f.post]
         called = lambda f: any(f.usr in r for u, r in self.refs.items() if u != f.usr)
         for f in list(self.open):  # a parameter the harness cannot make, such as a closure
             try:
@@ -415,6 +418,21 @@ class Front:
         nship = len(self.whys)
         self.checked = [Harness(self, f, k, True) for k, f in enumerate(self.open) if f not in self.public or self.obligations(f)]
         self.sites = [(s, whys(f, s)) for f in core for s in sites(f)]
+        # Comments never execute. Only the checked copy turns them into callee
+        # obligations, preserving Swift's implicit return and original line numbers.
+        self.entry_checks = {}
+        for f in core:
+            if f.pre:
+                body = f.d["body"]
+                pos = body["range"]["start"] + 1
+                checks = []
+                for clause in f.pre:
+                    n = self.reason(f"{f.path.name}:{clause.line}: precondition of {f.full}: {clause}")
+                    checks.append(f"if !({clause.expression}) {{ sound_broken_{n}() }};")
+                first = body["elements"][0]
+                if first["_kind"] == "return_stmt" and first.get("implicit"):
+                    checks.append("return")
+                self.entry_checks.setdefault(f.path, set()).add((pos, 0, " " + " ".join(checks) + " "))
         self.nship = nship
 
     def reason(self, why):
@@ -479,7 +497,7 @@ class Front:
             todo += [x for x in self.refs.get(u, ()) if x in self.refs]
         by = {g.usr: g for g in self.funcs}
         reached = [by[u] for u in seen if u in by]
-        return any(g.checks or (g is not f and any(s.kind == "require" for s in g.sites)) for g in reached)
+        return any(g.checks or (g is not f and (g.pre or any(s.kind == "require" for s in g.sites))) for g in reached)
 
     # ------------------------------------------------------------ invariants
     def has_invariant(self, t):
@@ -572,7 +590,11 @@ class Front:
                 }
             else:
                 E = {(at, len(s.kind), f"sound_{s.kind}_{n}") for at, (s, n) in sites.items()} | self.visible.get(path, set())
+            if what == "checked":
+                E |= self.entry_checks.get(path, set())
             text = edited(text, E)
+            if blank:
+                text = re.sub(rb"(?m)^[ \t]*//@[^\r\n]*", b"", text)
             p = d / path.name
             p.write_bytes(text)
             out.append(p)

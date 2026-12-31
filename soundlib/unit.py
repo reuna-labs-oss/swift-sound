@@ -29,6 +29,7 @@ from .swift import ARCHS, STRICT, Cfg, Program, dump_ast, gate_ast, swiftc, unve
 KEYS = {
     "unit": {
         "sources",
+        "lemmaswift",
         "spec",
         "module",
         "language",
@@ -91,6 +92,9 @@ class Unit:
         self.module, self.raw = u.get("module", "core"), u.get("language") == "ir"
         self.flags, self.modes = u.get("swift_flags", []), u.get("modes", ["embedded", "standard"])
         self.dbc, self.spec = "spec" not in u, self.dir / u["spec"] if "spec" in u else None
+        self.exports = u.get("lemmaswift", {})
+        if "lemmaswift" in u and (not self.dbc or not isinstance(self.exports, dict) or not self.exports):
+            raise Fail(f"{self.name}: lemmaswift expects a nonempty function-to-export table without spec")
         self.solver = u.get("solver", SOLVER)
         self.proofs, self.models = ([self.dir / s for s in u.get(k, [])] for k in ("proofs", "models"))
         self.partial, self.unsafe = u.get("partial", False), u.get("unsafe", False)
@@ -159,7 +163,7 @@ class Unit:
             asts += dump_ast(self.proofs, cfg, d, self.module, self.fl(cfg), unveiled(asts, seen))
         (env := d / "environment").mkdir()
         env = dump_ast(self.models, cfg, env, "environment", self.fl(cfg)) if self.models else []
-        fr = dbc.Front(Program(asts, self.module, cfg.word), asts, cfg.mode == "embedded", self.proofs, env, self.partial)
+        fr = dbc.Front(Program(asts, self.module, cfg.word), asts, cfg.mode == "embedded", self.proofs, env, self.partial, self.exports)
         (d / "sound_harness.swift").write_text(fr.file(fr.shipped))
         (d / "sound_checked.swift").write_text(fr.file(fr.checked))
         return asts, fr
