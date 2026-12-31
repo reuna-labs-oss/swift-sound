@@ -28,11 +28,46 @@ After [setting up Sound](../CONTRIBUTING.md), run these commands from the reposi
 python3 tools/check-lemmaswift.py
 ```
 
-The second command copies the example into a temporary directory, runs `lemmaswift check`,
-then changes the expiry comparison to allow equality. It requires a postcondition failure at
-`mayCommit`. A compiler error or a timeout fails the test. Add `--embedded` to try the
-x86-64 and AArch64 bare-metal compiler contexts as well. These are experimental contexts
-outside LemmaSwift's documented Apple platform assumptions.
+The second command runs LemmaSwift and Dafny independently on temporary copies of
+the example and the [bounds and permissions fixture](../tests/interop/bounds/Core/Policy.swift).
+Both originals must verify. The runner then applies each change to a fresh copy of the original
+source and requires a postcondition failure in the named function. A timeout, compiler error or
+missing proof fails the run.
+
+| Deliberate change | LemmaSwift | Sound |
+|---|---|---|
+| Permit equality at expiry | Reject in `mayCommit` | Reject at `commitGate` |
+| Return the upper bound for an input below the lower bound | Reject in `clamp` | Reject at `bounded` |
+| Let a delegate bypass revocation | Reject in `allowed` | Reject at `canUse` |
+| Forward the current revision twice | Outside the selected function | Reject at `commitGate` |
+
+To check that the two readers agree on a unit, put `lemmaswift` on PATH and run
+
+```sh
+./sound check examples/lemmaswift --lemmaswift-extract --mode embedded --arch arm64 --opt Osize --json sound.json
+```
+
+This invokes `lemmaswift extract` once per source file. Sound independently checks schema 1,
+the selected declarations in order, their locations, syntax, parameter names, labels and types,
+return types, and ordered directives. Unsupported annotations, unexpected fields or a missing
+tool fail the check. The `lemmaswift_extraction` object records source hashes, selected names,
+extractor version and schema. This option runs no Dafny proof. The extractor supplies clause
+strings, so agreement alone cannot establish that both tools interpret every expression identically.
+
+For both proof runs and a combined report, use
+
+```sh
+python3 tools/check-lemmaswift.py --sound --embedded --json comparison.json
+```
+
+The host run uses standard Swift. `--embedded` adds experimental x86-64 and AArch64
+bare-metal compiler contexts outside LemmaSwift's documented Apple platform assumptions.
+The 32-bit targets in Sound remain outside this comparison. With `--sound`, each case requires
+matching source hashes, selected functions, Sound's checked and optimized (`-Osize`) proofs,
+delivery and mutant checks. The report preserves individual Sound skips, including object
+comparison on x86-64. Without that flag the `sound` field is null. Require a zero process
+exit status and `ok: true` before consuming the report. Keep the report with the exact
+revisions of both tools used to produce it.
 
 The compatibility reference is [Midspiral's LemmaSwift 0.1.0](https://github.com/midspiral/LemmaSwift/tree/04acd62755410a4d021b78b9962c1d4a9b002754)
 with Dafny 4.11.0. Follow its installation instructions for the upstream macOS build.

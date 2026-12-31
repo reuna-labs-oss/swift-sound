@@ -3,9 +3,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from soundlib.common import Fail
-from soundlib.lemmaswift import blocks, predicate
+from soundlib.lemmaswift import blocks, match_extract, predicate
 from soundlib.tasks import mutate
 
 
@@ -65,3 +66,76 @@ class ContractTests(unittest.TestCase):
         ):
             with self.subTest(text=text), self.assertRaises(Fail):
                 blocks(path, (text + "\nfunc f() {}").encode())
+
+
+class ExtractionTests(unittest.TestCase):
+    path = Path("Core.swift")
+    expected: ClassVar = {
+        "name": "f",
+        "id": "f",
+        "kind": "function",
+        "line": 3,
+        "syntax": "func f() -> Bool { true }",
+        "params": [],
+        "returnType": "Bool",
+        "requires": [],
+        "ensures": ["true"],
+        "contracts": [{"kind": "verify", "expression": ""}, {"kind": "ensures", "expression": "true"}],
+    }
+    row: ClassVar = dict(
+        expected,
+        verified=True,
+        modifiers=[],
+        signature="func f() -> Bool",
+        extern=False,
+        opaque=False,
+        assumeFinal=False,
+        pure=False,
+        contract=[],
+        decreases=[],
+        typeRefinements=[],
+        typeParams=[],
+        ownerGenerics=[],
+    )
+    data: ClassVar = {
+        "schema": 1,
+        "lemmaswift": "0.1.0",
+        "file": str(path),
+        "functions": [row],
+        "computedProperties": [],
+        "initializers": [],
+        "unselectedContracts": [],
+    }
+
+    def test_selection(self):
+        match_extract(self.path, [self.expected], self.data)
+        for changes in (
+            {"schema": True},
+            {"schema": 2},
+            {"file": "Other.swift"},
+            {"lemmaswift": ""},
+            {"functions": []},
+            {"functions": [self.row, self.row]},
+            {"unselectedContracts": ["f"]},
+            {"newField": []},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(Fail):
+                match_extract(self.path, [self.expected], self.data | changes)
+
+    def test_mismatch(self):
+        for changes in (
+            {"extern": True},
+            {"opaque": True},
+            {"assumeFinal": True},
+            {"verified": False},
+            {"assume": True},
+            {"ensures": ["false"]},
+            {"contracts": self.row["contracts"][::-1]},
+            {"requires": ["false"]},
+            {"params": [{"name": "x"}]},
+            {"syntax": "func f() -> Bool { false }"},
+            {"line": 2},
+            {"returnType": "UInt8"},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(Fail):
+                match_extract(self.path, [self.expected], self.data | {"functions": [self.row | changes]})

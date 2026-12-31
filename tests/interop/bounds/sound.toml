@@ -1,0 +1,15 @@
+[unit]
+sources = ["Core/Policy.swift"]
+lemmaswift = { clamp = "bounded", allowed = "canUse" }
+
+[[mutant]]
+name = "lower-limit"
+kills = "bounded"
+find = "return lower"
+replace = "return upper"
+
+[[mutant]]
+name = "delegation"
+kills = "canUse"
+find = "(delegate || member) && !revoked"
+replace = "delegate || (member && !revoked)"

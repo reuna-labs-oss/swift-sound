@@ -344,6 +344,7 @@ class Front:
         self.conformers = {id(d) for d in p.decls.values() if d["interface_type"].replace("mD", "D") in self.conformers}
         for path, tree in [*asts, *models]:
             self.scan(tree["items"], "", path, embedded)
+        self.selected = {}
         lemmaswift.attach(self, asts, exports or {})
         self.modelled = {f.symbol: f for f in self.funcs if f.path in self.models and f.symbol[0] != "$"}
         for n, f in self.modelled.items():  # a call to the declaration is a call to the model

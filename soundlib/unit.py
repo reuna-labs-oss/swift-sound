@@ -6,7 +6,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import dbc, harness, raw
+from . import dbc, harness, lemmaswift, raw
 from .common import LOCK, SAW_BIN, SOLVER, Fail, Once, cryptol_env, run, workdir
 from .ir import (
     HEAP_STATE,
@@ -75,7 +75,7 @@ PATHS = 'set_path_sat_solver "yices";'
 
 
 class Unit:
-    def __init__(self, d, name=None):
+    def __init__(self, d, name=None, *, extract=False):
         d = Path(d).resolve()
         t: dict[str, Any]
         if d.suffix == ".swift":  # one file with its contracts inside needs no sound.toml
@@ -113,8 +113,11 @@ class Unit:
         self._prep, self._built, self._proofs, self._specs, self._fronts, self._lock = {}, {}, {}, {}, {}, threading.Lock()
         self.found = None
         self._over = {}
+        self.extracted = {}
+        if extract and not self.dbc:
+            raise Fail(f"{self.name}: --lemmaswift-extract needs a Swift contract unit")
         if self.dbc:
-            self.discover()
+            self.discover(extract)
         names = {self.cname(c) for c in self.contracts} | {l["name"] for l in self.lemmas}
         names |= set(self.inside) if self.dbc else set()
         if not self.contracts and not self.dbc:
@@ -133,7 +136,7 @@ class Unit:
                 raise Fail(f"{self.name}: mutant {m['name']} kills an unknown contract: {m['kills']}")
 
     # ------------------------------------------------------------ contracts in Swift
-    def discover(self):
+    def discover(self, extract=False):
         """A unit without a specification has its contracts in the source: one per public function."""
         if self.lemmas:
             raise Fail(f"{self.name}: a lemma needs `spec`; in Swift, write a function with holds()")
@@ -142,6 +145,8 @@ class Unit:
             if bad := set(c) - {"function", "solver", "uncompared"}:
                 raise Fail(f"{self.name}: {c['function']}: {', '.join(sorted(bad))} belongs in the Swift source, or needs `spec`")
         fr = self.front(next(iter(self.configs(["embedded", "standard"], ARCHS, ["Osize"]))))
+        if extract:
+            self.extracted = lemmaswift.cross_check(fr)
         names = [f.name for f in fr.open]
         if not names:
             raise Fail(f"{self.name}: no functions to verify")
