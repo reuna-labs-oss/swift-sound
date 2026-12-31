@@ -41,7 +41,7 @@ the optimized public entry point. The tools run independently. Each reports its 
 ```sh
 ./sound all examples/lemmaswift --mode embedded --arch arm64,x86_64
 # Optional, with lemmaswift and Dafny installed
-python3 tools/check-lemmaswift.py
+python3 tools/check-lemmaswift.py --sound --embedded --json comparison.json
 ```
 
 This is experimental interoperability. Neither project depends on the other. No integration

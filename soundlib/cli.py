@@ -18,6 +18,7 @@ one .swift file with native contracts or the LemmaSwift comment subset.
     --arch arm64,x86_64,...         architectures, or all (default x86_64 on Linux, arm64 on macOS)
                                     Embedded also has riscv64, i686, armv7em, armv6m, riscv32, wasm32
     --opt O,Osize                   optimization levels (default both)
+    --lemmaswift-extract            require agreement with lemmaswift extract (check and all only)
     --json FILE                     write results with a SHA-256 of every input
     -v                              print every check
 """
@@ -67,7 +68,7 @@ clamp value limit = if value <= limit then Clamped_unchanged value else Clamped_
 }
 
 
-def find(paths):
+def find(paths, extract=False):
     ds = []
     for p in paths or ["."]:
         p = Path(p)
@@ -81,7 +82,7 @@ def find(paths):
         if not found:
             raise Fail(f"no sound.toml in or under {p} (sound init DIR makes one)")
         ds += found
-    us = [Unit(d) for d in dict.fromkeys(d.resolve() for d in ds)]
+    us = [Unit(d, extract=extract) for d in dict.fromkeys(d.resolve() for d in ds)]
     if len({u.name for u in us}) != len(us):
         raise Fail("two units have the same directory name")
     return us
@@ -104,7 +105,10 @@ def main():
     p.add_argument("--json")
     p.add_argument("-v", action="store_true")
     p.add_argument("-h", "--help", action="store_true")
+    p.add_argument("--lemmaswift-extract", action="store_true")
     a = p.parse_args()
+    if a.lemmaswift_extract and a.command not in ("check", "all"):
+        raise Fail("--lemmaswift-extract requires check or all")
     if a.help or a.command == "help":
         print(__doc__)
         return 0
@@ -128,7 +132,7 @@ def main():
         raise Fail("replay needs an Apple silicon Mac with Docker; use check or all on Linux")
     if not doctor():
         return 2
-    us = [] if a.command == "selftest" else find(a.dirs)
+    us = [] if a.command == "selftest" else find(a.dirs, a.lemmaswift_extract)
     if a.command == "types":
         for u in us:
             m = next((m for m in modes if m in u.modes), u.modes[0])
@@ -162,6 +166,10 @@ def main():
         flush=True,
     )
     res, ok = execute(T, a.v)
+    for u in us:
+        for path, record in u.extracted.items():
+            if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
+                raise Fail(f"{path}: source changed after LemmaSwift extraction")
     if a.json:
         files = (
             {
@@ -191,6 +199,7 @@ def main():
                     "modes": sel[0],
                     "arch": sel[1],
                     "host": sys.platform,
+                    "lemmaswift_extraction": {os.path.relpath(p, ROOT): r for u in us for p, r in u.extracted.items()},
                     "lemmaswift_exports": {u.name: u.exports for u in us if u.exports},
                     "targets": LOCK["targets"],
                     "opt": sel[2],
