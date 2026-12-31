@@ -1,0 +1,4 @@
+# expect: expected matching parameter names and types
+[unit]
+sources = ["core.swift"]
+lemmaswift = { decide = "gate" }

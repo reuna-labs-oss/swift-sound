@@ -11,7 +11,8 @@
     sound selftest          sound's own tests
 
 DIR holds a sound.toml, or directories that do; the default is the current directory. It can also be
-one .swift file with its contracts inside (import Sound).
+one .swift file with native contracts or the LemmaSwift comment subset.
+    Sound uses SAW. Run lemmaswift check separately for the Dafny proof.
 
     --mode embedded|standard|both   compilation mode (default both)
     --arch arm64,x86_64,...         architectures, or all (default x86_64 on Linux, arm64 on macOS)
@@ -190,6 +191,7 @@ def main():
                     "modes": sel[0],
                     "arch": sel[1],
                     "host": sys.platform,
+                    "lemmaswift_exports": {u.name: u.exports for u in us if u.exports},
                     "targets": LOCK["targets"],
                     "opt": sel[2],
                     "tools": {k: LOCK[k]["version"] for k in ("swift", "saw", "klee")},

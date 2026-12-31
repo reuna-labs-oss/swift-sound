@@ -27,6 +27,26 @@ cross-compiled Embedded arm64. Object comparison and contract erasure check arm6
 `replay` is separate from `all` and needs an Apple silicon Mac with Docker.
 See `./sound help` for the other commands.
 
+## One policy, two verifiers
+
+Sound is an independent, interim tool for teams that need to check optimized Embedded Swift today.
+We want the contracts you write now to travel with your code. Thanks to
+[Midspiral](https://midspiral.com/) for [LemmaSwift](https://github.com/midspiral/LemmaSwift)
+and its approach to writing specifications in Swift comments.
+
+[Try the same release policy in both tools](docs/LEMMASWIFT.md). LemmaSwift translates the
+annotated function to Dafny. Sound reads a small subset of the same comments and uses SAW to check
+the optimized public entry point. The tools run independently. Each reports its own result.
+
+```sh
+./sound all examples/lemmaswift --mode embedded --arch arm64,x86_64
+# Optional, with lemmaswift and Dafny installed
+python3 tools/check-lemmaswift.py
+```
+
+This is experimental interoperability. Neither project depends on the other. No integration
+or transfer of maintenance has been announced.
+
 ## Contracts in Swift
 
 ```swift
@@ -113,6 +133,7 @@ When a run ends or is interrupted, everything it started ends with it.
 
 | Unit | Shows |
 |---|---|
+| `examples/lemmaswift` | one comment contract for a policy function and its exported entry point |
 | `examples/authz` | an exact decision over an enum and a struct; a lemma; a decoder for raw bytes |
 | `examples/ratelimit` | `inout`, a precondition, and a contract stated as a property |
 | `examples/contracts` | a stack with contracts in Swift: an invariant, `old`, `forall` |

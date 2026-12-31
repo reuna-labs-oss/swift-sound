@@ -4,6 +4,11 @@ Nothing has been released yet. Each entry says whether a proof that passed befor
 
 ## Unreleased
 
+- Accept a [subset of LemmaSwift comments](docs/LEMMASWIFT.md) in Swift contract units.
+  Earlier releases treated these as ordinary comments. A previous PASS provided no
+  evidence for those clauses. Check the shared example and rerun affected units.
+  Unsupported directives in these units now fail closed.
+
 - A previous PASS could hide a poisoned output when masking or cancellation made the
   result satisfy its contract. For example, `add nuw i8 %x, 1` followed by `and 0`
   still returns poison for 255. The arithmetic fallback now checks definedness

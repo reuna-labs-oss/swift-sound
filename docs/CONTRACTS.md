@@ -1,6 +1,8 @@
 # Contracts in Swift
 
-The second way to specify a function: design by contract, in the style of Stainless. The contract is
+For comment contracts shared with Midspiral, see [LemmaSwift interoperability](LEMMASWIFT.md).
+
+Native Swift contracts use design by contract, in the style of Stainless. The contract is
 Swift, in the function it describes, and no Cryptol is needed.
 
 ```swift

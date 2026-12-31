@@ -11,11 +11,13 @@ if report["host"] != sys.platform or report["command"] != "all" or not report["o
 # Keep these expectations independent of sound's target selection and toolchain.lock.
 targets = ["embedded/arm64", "embedded/armv7em"]
 targets += {"linux": ["embedded/x86_64", "standard/x86_64"], "darwin": ["standard/arm64"]}[sys.platform]
-required = {"mutant/authz/revocation-ignored"}
+required = {"mutant/authz/revocation-ignored", "mutant/lemmaswift/expired", "mutant/lemmaswift/wrong-revision"}
 for target in targets:
     required.add(f"gate/authz/{target}")
+    required.add(f"checked/lemmaswift/{target}/mayCommit")
     required.add(f"lemma/authz/{target}/allow_is_authorized")
     for opt in ("O", "Osize"):
+        required.add(f"prove/lemmaswift/{target}/{opt}/commitGate")
         required.add(f"prove/authz/{target}/{opt}/decide")
         required.add(f"deliver/authz/{target}/{opt}")
         if target.endswith("/arm64"):

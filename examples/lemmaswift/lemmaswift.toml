@@ -1,0 +1,7 @@
+version = 1
+
+[[modules]]
+name = "Policy"
+sourceRoot = "Core"
+proofRoot = "Proofs"
+integerModel = "swiftChecked"

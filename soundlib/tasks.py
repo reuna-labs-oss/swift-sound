@@ -102,7 +102,11 @@ def mutate(srcs, m, d):
         t = s.read_text()
         hits += t.count(m["find"])
         p = d / s.name
-        p.write_text(t.replace(m["find"], m["replace"]))
+        changed = t.replace(m["find"], m["replace"])
+        directives = lambda text: [line for line in text.splitlines() if "//@" in line]
+        if directives(t) != directives(changed):
+            raise Fail(f"mutant {m['name']} changes LemmaSwift directives")
+        p.write_text(changed)
         out.append(p)
     if hits != 1:
         raise Fail(f"mutant {m['name']}: its pattern matches {hits} times, wanted 1")
