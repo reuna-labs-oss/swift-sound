@@ -1,9 +1,20 @@
+Fast and Furious 👎\
+Swift and Sound 👍
+
 # swift-sound
 
 `sound` does bounded functional verification for a subset of Swift, in Embedded and standard mode.
 You write ordinary Swift and say what it must do, either with contracts in the Swift code or with a
 specification in Cryptol. SAW proves it for **every input**, on the optimized LLVM IR that swiftc
 generates its machine code from.
+
+**We want Sound to become obsolete.** Reuna built it to check optimized Embedded Swift today.
+Thanks to [Midspiral](https://github.com/midspiral) for building
+[LemmaSwift](https://github.com/midspiral/LemmaSwift). We adopted a subset of its contract
+syntax so the same Swift code can be checked by both tools. We want to contribute our
+verification work to LemmaSwift. Once we can move our workloads there without losing
+the checks we rely on, we plan to
+[deprecate Sound and archive this repository](docs/PLAN.md#planned-obsolescence).
 
 ```sh
 tools/fetch-swift.sh && tools/fetch-saw.sh  # once: the pinned Swift, and SAW with its solvers
@@ -29,11 +40,6 @@ See `./sound help` for the other commands.
 
 ## One policy, two verifiers
 
-Sound is an independent, interim tool for teams that need to check optimized Embedded Swift today.
-We want the contracts you write now to travel with your code. Thanks to
-[Midspiral](https://midspiral.com/) for [LemmaSwift](https://github.com/midspiral/LemmaSwift)
-and its approach to writing specifications in Swift comments.
-
 [Try the same release policy in both tools](docs/LEMMASWIFT.md). LemmaSwift translates the
 annotated function to Dafny. Sound reads a small subset of the same comments and uses SAW to check
 the optimized public entry point. The tools run independently. Each reports its own result.
@@ -44,8 +50,9 @@ the optimized public entry point. The tools run independently. Each reports its 
 python3 tools/check-lemmaswift.py --sound --embedded --json comparison.json
 ```
 
-This is experimental interoperability. Neither project depends on the other. No integration
-or transfer of maintenance has been announced.
+Interoperability is experimental. Reuna maintains Sound independently.
+The [migration guide](docs/LEMMASWIFT.md#moving-a-policy-to-lemmaswift)
+explains how to check which guarantees carry over.
 
 ## Contracts in Swift
 
